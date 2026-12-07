@@ -1,0 +1,63 @@
+# DESAIN DATA ARTHA (penyatuan ANGULA + ARUNDA)
+
+Status: usulan, menunggu persetujuan. Simpan di `docs/DESAIN-DATA.md`.
+
+## 1. Prinsip
+1. **Satu data induk, satu kali input.** Profil, rombel, murid, dan mapel hanya diinput sekali.
+2. **Transaksi memakai ID, bukan nama.** ARUNDA menyimpan rombel dan murid sebagai teks nama
+   (dan menolak nama murid ganda). ARTHA memakai `KelasID` dan `MuridID` seperti ANGULA.
+3. **Perencanaan mapel memakai (NamaMapel, Fase).** CP, ATP, Prota, dan Promes berlaku per mapel dan fase,
+   bukan per rombel, jadi kuncinya tetap seperti di ARUNDA. Nama mapel dipilih dari daftar, bukan diketik bebas.
+4. **Fitur tidak terikat peran.** Semua menu selalu tersedia.
+
+## 2. Pemetaan data induk
+
+| Data | ANGULA | ARUNDA | Keputusan ARTHA |
+|---|---|---|---|
+| Profil sekolah dan guru | sheet `Settings` (key-value) | `Profil_Sekolah_Guru` (26 kolom) | Pakai `Settings`. Tambah kunci `TempatTTD`, `TanggalTTD`, `EmailGuru`. |
+| Rombel | `Rombel` (ID, NamaKelas, Fase, Tingkat, ...) | `Data_Rombel` (nama, fase, tingkat) | Pakai `Rombel`. `Data_Rombel` dibuang. |
+| Format fase | `Fase A` | `A` | Standar `Fase A`. Helper `faseKode_()` menyeragamkan keduanya. |
+| Murid | `Murid` (ID, KelasID, 30 kolom) | `Data_Murid` (kunci nama rombel + nama) | Pakai `Murid`. Kolom kebutuhan khusus sudah ada (`JenisKebutuhanKhusus`). |
+| Katalog mapel | `MasterMapel` (ID, NamaMapel, Kategori, Sumber) | `Database_Mapel` (+/- 100 nama, Default/Custom) | Gabung ke `MasterMapel`. Nama dari ARUNDA yang belum ada ditambahkan. Kategori: Standar, SLB, Keterampilan, Muatan lokal, Custom. |
+| Mapel yang diajar | `Kurikuler` (Jenis Intrakurikuler, Fase, Tingkat, JP) | `Data_Mapel` (mapel, fase, menit/JP, JP/minggu, menit/pertemuan) | Pakai `Kurikuler`. Tambah kolom baru `MenitPerJP`, `JPPerMinggu`, `MenitPerPertemuan`. Kolom lama tidak disentuh. |
+
+## 3. Data perencanaan (kunci: NamaMapel + Fase)
+Dipindahkan dari ARUNDA hampir apa adanya, dengan nama sheet berawalan modul:
+`ElemenCP`, `AnalisisCPATP`, `ProgramTahunan`, `ProgramSemester`, `IndikatorTP`.
+
+## 4. Data transaksi (kunci: KelasID + MuridID)
+| Sheet baru | Asal | Catatan |
+|---|---|---|
+| `PresensiMapel` | `Data_Presensi` | Per pertemuan per mapel. Presensi harian wali kelas ANGULA tetap terpisah. |
+| `JurnalMengajar` | `Data_Jurnal` | Jam ke, mapel, pembahasan. Jurnal kelas ANGULA tetap terpisah. |
+| `NilaiMapel` | `Data_Nilai` | Keputusan penyatuan dengan nilai rapor ANGULA ditunda ke tahap 3.6. |
+| `AsesmenSLB` dan turunannya | `Asesmen_*`, `Data_Indikator_TP` | Modul opsional, aktif lewat Pengaturan. |
+
+## 5. Kode bersama (dibawa dari ARUNDA ke `core/`)
+Sudah lebih matang di ARUNDA: `deleteRowsBatch_`, `cmpKode_`, `str_` (Date ke teks),
+`trashFileQuietly_`, validasi unggah gambar (MIME dan batas 5 MB), batas ukuran restore,
+dan `withLock_` yang mengembalikan pesan ramah saat sibuk.
+
+Nama yang bentrok dan harus diputuskan: `withLock_`, `uploadFile`, `getSetupStatus`,
+`doGet`, `getDashboardStats` vs `getDashboardData`, `saveProfilData` vs `saveSettings`.
+Aturan: versi ANGULA dipertahankan sebagai induk, kelebihan versi ARUNDA digabungkan ke dalamnya.
+
+## 6. Menu baru
+- **PERENCANAAN PEMBELAJARAN:** Elemen dan CP, Analisis CP-TP-ATP, ATP (tabel dan grafis), Prota, Promes, KKTP, RPM.
+- **PEMBELAJARAN MAPEL:** Presensi Mapel, Jurnal Mengajar, Penilaian Mapel.
+- **SLB (opsional):** Asesmen, Indikator TP, Kesiapan Fase, RPM SLB, PPI.
+
+## 7. Urutan kerja
+- 3.1 Fondasi data: Settings, MasterMapel, kolom baru Kurikuler, helper fase, kerangka menu.
+- 3.2 Elemen dan CP, Analisis CP-TP-ATP
+- 3.3 ATP tabel dan grafis
+- 3.4 Prota dan Promes
+- 3.5 KKTP dan RPM
+- 3.6 Presensi mapel, jurnal mengajar, penilaian mapel
+- 3.7 Modul SLB
+- 3.8 Impor data lama (bila diperlukan)
+
+## 8. Risiko yang dicatat
+- Frontend ARUNDA (22.937 baris) memakai gaya dan CSS sendiri. Tiap halaman harus ditulis ulang ke gaya ARTHA, bukan ditempel.
+- Nama mapel lama yang diketik bebas bisa berbeda penulisannya. Impor perlu pencocokan.
+- Prompt AI (RPM, LKPD, Soal) mengandung teks panjang. Dipindah utuh, tidak diringkas.
