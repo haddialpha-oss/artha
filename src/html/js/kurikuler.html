@@ -341,6 +341,18 @@
             <label class="form-label">KKTP / KKM</label>
             <input type="text" id="krkKKTP" class="form-input" placeholder="Contoh: 75 atau Deskripsi">
           </div>
+          <div class="form-group">
+            <label class="form-label">Menit per JP</label>
+            <input type="number" min="0" id="krkMenitJp" class="form-input" value="0" placeholder="Contoh: 35">
+          </div>
+          <div class="form-group">
+            <label class="form-label">JP per Minggu</label>
+            <input type="number" min="0" id="krkJpMinggu" class="form-input" value="0" placeholder="Contoh: 4">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Menit per Pertemuan</label>
+            <input type="number" min="0" id="krkMenitPertemuan" class="form-input" value="0" placeholder="Contoh: 70">
+          </div>
 
           <div class="form-group full">
             <label class="form-label">Rombel Terkait (Otomatis Sesuai Fase & Tingkat)</label>
@@ -359,6 +371,9 @@
           document.getElementById('krkKoku').value = existing.alokasiKoku || 0;
           document.getElementById('krkTotalJP').value = existing.totalJP || 0;
           document.getElementById('krkKKTP').value = existing.kktp || '';
+          document.getElementById('krkMenitJp').value = existing.menitPerJp || 0;
+          document.getElementById('krkJpMinggu').value = existing.jpPerMinggu || 0;
+          document.getElementById('krkMenitPertemuan').value = existing.menitPerPertemuan || 0;
         } else {
           document.getElementById('krkGuru').value = defaultGuru;
         }
@@ -533,6 +548,9 @@
         alokasiIntra: document.getElementById('krkIntra') ? Number(document.getElementById('krkIntra').value || 0) : 0,
         alokasiKoku: document.getElementById('krkKoku') ? Number(document.getElementById('krkKoku').value || 0) : 0,
         kktp: document.getElementById('krkKKTP') ? document.getElementById('krkKKTP').value : '',
+        menitPerJp: document.getElementById('krkMenitJp') ? Number(document.getElementById('krkMenitJp').value || 0) : 0,
+        jpPerMinggu: document.getElementById('krkJpMinggu') ? Number(document.getElementById('krkJpMinggu').value || 0) : 0,
+        menitPerPertemuan: document.getElementById('krkMenitPertemuan') ? Number(document.getElementById('krkMenitPertemuan').value || 0) : 0,
         catatan: document.getElementById('krkCatatan') ? document.getElementById('krkCatatan').value : ''
       };
 

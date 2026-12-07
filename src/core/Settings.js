@@ -7,7 +7,8 @@ function getSettingsMap_(ss) {
     const rows = sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues();
     rows.forEach(r => {
       const k = String(r[0] || '').trim();
-      if (k) map[k] = r[1] === undefined || r[1] === null ? '' : String(r[1]);
+      // Sheets bisa mengubah teks "2026-12-07" menjadi tanggal; kembalikan ke yyyy-MM-dd.
+      if (k) map[k] = r[1] === undefined || r[1] === null ? '' : (r[1] instanceof Date ? formatDateYMD_(r[1]) : String(r[1]));
     });
   }
   return map;
@@ -44,7 +45,8 @@ function saveSettings(payload) {
       'AlamatSekolah', 'Desa', 'Kecamatan', 'Kabupaten', 'Provinsi',
       'KodePos', 'EmailSekolah', 'NamaKepsek', 'NIPKepsek',
       'NamaGuru', 'NIP', 'NUPTK', 'JenisKelaminGuru', 'Penugasan',
-      'NoHPGuru', 'Sosmed', 'TahunAjaranAktif', 'SemesterAktif', 'KelasAktif'
+      'NoHPGuru', 'EmailGuru', 'Sosmed', 'TahunAjaranAktif', 'SemesterAktif', 'KelasAktif',
+      'TempatTTD', 'TanggalTTD'
     ];
     allowedKeys.forEach(k => {
       if (payload && Object.prototype.hasOwnProperty.call(payload, k)) {

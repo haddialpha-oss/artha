@@ -12,6 +12,7 @@ jadi fungsi bisa saling memanggil lintas file. Frontend dirakit dari potongan HT
 | `core/Util.js` | helper umum (lock, normalisasi teks, angka, cari baris) |
 | `core/Database.js` | akses spreadsheet, inisialisasi semua sheet, pembaca baris |
 | `core/Settings.js` | simpan/baca pengaturan sekolah & guru |
+| `core/KatalogMapel.js` | katalog mapel gabungan (91 nama) + penggabung ke `MasterMapel` |
 | `core/Media.js` | upload/hapus file Drive, cache gambar, pulihkan media |
 | `core/Backup.js` | backup, restore, unduh backup |
 | `modul/TahunAjaran.js` | tahun ajaran |

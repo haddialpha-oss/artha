@@ -1,5 +1,14 @@
 // ARTHA — modul/Kurikuler
 
+// Kolom bawah ini (MenitPerJP dst.) ditambahkan di KANAN agar sheet lama tidak bergeser.
+// AlokasiIntra/AlokasiKoku = JP per TAHUN; JPPerMinggu = JP per MINGGU (dipakai Prota/Promes mapel).
+const KURIKULER_HEADERS_ = [
+  'ID', 'Jenis', 'Fase', 'Tingkat', 'NamaKurikuler', 'Kode',
+  'GuruMapel', 'AlokasiIntra', 'AlokasiKoku', 'TotalJP', 'KKTP',
+  'RombelTerkait', 'Catatan', 'UpdatedAt',
+  'MenitPerJP', 'JPPerMinggu', 'MenitPerPertemuan'
+];
+
 function getKurikulerItemsMapped_(ss, rombelList) {
   const rombels = rombelList || getRombelList();
   const rows = readSheetObjects_(ss, SHEET_NAMES.KURIKULER);
@@ -41,7 +50,10 @@ function getKurikulerItemsMapped_(ss, rombelList) {
       totalJP: totalJP,
       kktp: String(r.KKTP || ''),
       rombelTerkait: rombelTerkait,
-      catatan: String(r.Catatan || '')
+      catatan: String(r.Catatan || ''),
+      menitPerJp: numOr_(r.MenitPerJP, 0),
+      jpPerMinggu: numOr_(r.JPPerMinggu, 0),
+      menitPerPertemuan: numOr_(r.MenitPerPertemuan, 0)
     };
   });
 }
@@ -71,11 +83,7 @@ function saveKurikuler(payload) {
   return withLock_(() => {
     ensureSheetsInitialized_();
     const ss = getSpreadsheet_();
-    const headers = [
-      'ID', 'Jenis', 'Fase', 'Tingkat', 'NamaKurikuler', 'Kode',
-      'GuruMapel', 'AlokasiIntra', 'AlokasiKoku', 'TotalJP', 'KKTP',
-      'RombelTerkait', 'Catatan', 'UpdatedAt'
-    ];
+    const headers = KURIKULER_HEADERS_;
     const sh = getOrCreateSheet_(ss, SHEET_NAMES.KURIKULER, headers);
     const current = getKurikulerItemsMapped_(ss);
 
@@ -98,7 +106,10 @@ function saveKurikuler(payload) {
       KKTP: String(payload.kktp || '').trim(),
       RombelTerkait: '',
       Catatan: String(payload.catatan || '').trim(),
-      UpdatedAt: new Date().toISOString()
+      UpdatedAt: new Date().toISOString(),
+      MenitPerJP: numOr_(payload.menitPerJp, 0),
+      JPPerMinggu: numOr_(payload.jpPerMinggu, 0),
+      MenitPerPertemuan: numOr_(payload.menitPerPertemuan, 0)
     };
 
     const idx = current.findIndex(x => x.id === id);
@@ -119,11 +130,7 @@ function deleteKurikuler(id) {
   return withLock_(() => {
     ensureSheetsInitialized_();
     const ss = getSpreadsheet_();
-    const headers = [
-      'ID', 'Jenis', 'Fase', 'Tingkat', 'NamaKurikuler', 'Kode',
-      'GuruMapel', 'AlokasiIntra', 'AlokasiKoku', 'TotalJP', 'KKTP',
-      'RombelTerkait', 'Catatan', 'UpdatedAt'
-    ];
+    const headers = KURIKULER_HEADERS_;
     const sh = getOrCreateSheet_(ss, SHEET_NAMES.KURIKULER, headers);
     const row = findRowById_(sh, id);
     if (row > 1) sh.deleteRow(row);

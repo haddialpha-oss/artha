@@ -46,3 +46,16 @@ function findRowById_(sh, id) {
   }
   return -1;
 }
+
+/** Seragamkan penulisan fase: 'A', 'a', 'fase a', 'Fase A' -> 'Fase A'. Nilai lain dikembalikan apa adanya. */
+function faseKode_(v) {
+  const s = String(v == null ? '' : v).trim();
+  const m = s.match(/^(?:fase\s*)?([A-Fa-f])\b/i);
+  return m ? 'Fase ' + m[1].toUpperCase() : s;
+}
+
+/** Ambil hurufnya saja: 'Fase C' -> 'C'. Nilai yang bukan Fase A-F dikembalikan apa adanya. */
+function faseHuruf_(v) {
+  const m = faseKode_(v).match(/^Fase ([A-F])$/);
+  return m ? m[1] : String(v == null ? '' : v).trim();
+}

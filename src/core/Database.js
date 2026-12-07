@@ -89,6 +89,7 @@ function ensureSheetsInitialized_() {
       ['NUPTK', ''],
       ['JenisKelaminGuru', ''],
       ['Penugasan', 'Guru Kelas'],
+      ['EmailGuru', ''],
       ['NoHPGuru', ''],
       ['Sosmed', ''],
       ['TahunAjaranAktif', '2026/2027'],
@@ -103,7 +104,9 @@ function ensureSheetsInitialized_() {
       ['LogoDinasUrl', ''],
       ['LogoDinasFileId', ''],
       ['LogoTutWuriUrl', ''],
-      ['LogoTutWuriFileId', '']
+      ['LogoTutWuriFileId', ''],
+      ['TempatTTD', ''],
+      ['TanggalTTD', '']
     ];
     shSet.getRange(2, 1, defaults.length, 2).setValues(defaults);
   }
@@ -131,11 +134,7 @@ function ensureSheetsInitialized_() {
     'TahunAjaran', 'Semester', 'TanggalMulai', 'Status', 'Catatan', 'CreatedAt'
   ]);
 
-  getOrCreateSheet_(ss, SHEET_NAMES.KURIKULER, [
-    'ID', 'Jenis', 'Fase', 'Tingkat', 'NamaKurikuler', 'Kode',
-    'GuruMapel', 'AlokasiIntra', 'AlokasiKoku', 'TotalJP', 'KKTP',
-    'RombelTerkait', 'Catatan', 'UpdatedAt'
-  ]);
+  getOrCreateSheet_(ss, SHEET_NAMES.KURIKULER, KURIKULER_HEADERS_);
 
   const shMapel = getOrCreateSheet_(ss, SHEET_NAMES.MASTER_MAPEL, [
     'ID', 'NamaMapel', 'Kategori', 'Sumber'
@@ -159,6 +158,7 @@ function ensureSheetsInitialized_() {
     ];
     shMapel.getRange(2, 1, defaultMapel.length, 4).setValues(defaultMapel);
   }
+  gabungKatalogMapel_(shMapel); // tambah mapel katalog yang belum ada (aman diulang)
 
   getOrCreateSheet_(ss, SHEET_NAMES.PENGORGANISASIAN, [
     'ID', 'KelasID', 'TahunAjaran', 'MingguSem1', 'MingguSem2',
