@@ -199,7 +199,7 @@ function angulaPrompt(msg, title = 'Input', defaultValue = '', placeholder = '')
 
     document.addEventListener('DOMContentLoaded', () => {
       renderMenu();
-      const rawSaved = localStorage.getItem('angula_last_menu') || 'dashboard';
+      const rawSaved = localStorage.getItem('artha_last_menu') || 'dashboard';
       // Pemetaan id menu lama ke yang baru.
       const alias = { 'data-siswa': 'data-murid', 'nilai-kurikuler': 'nilai-intra', 'tp-kurikuler': 'kelengkapan-kurikuler', 'asesmen-perkembangan': 'dashboard', 'asesmen-gaya': 'dashboard' };
       const savedMenu = alias[rawSaved] || rawSaved;
@@ -231,7 +231,7 @@ function angulaPrompt(msg, title = 'Input', defaultValue = '', placeholder = '')
       state.setupReady = false;
       document.getElementById('main').innerHTML = `
         <div class="card" style="max-width:640px;margin:40px auto;padding:32px;">
-          <h1 style="font-size:24px;margin:0 0 6px;">Selamat datang di ANGULA</h1>
+          <h1 style="font-size:24px;margin:0 0 6px;">Selamat datang di ARTHA</h1>
           <div style="color:var(--text-muted);margin-bottom:18px;">
             ${st.email ? 'Masuk sebagai <b>' + esc(st.email) + '</b>. ' : ''}
             Klik tombol di bawah untuk menyiapkan ruang kerja Anda. Semua data tersimpan di
@@ -239,11 +239,11 @@ function angulaPrompt(msg, title = 'Input', defaultValue = '', placeholder = '')
           </div>
           <div style="background:#f3f7f4;border-radius:12px;padding:16px 18px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;line-height:1.8;margin-bottom:22px;">
             💝_WISNU_untuk_GURU_INDONESIA<br>
-            &nbsp;&nbsp;└ ANGULA<br>
-            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├ Angula_database<br>
+            &nbsp;&nbsp;└ ARTHA<br>
+            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├ ARTHA_database<br>
             &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└ Folder foto
           </div>
-          <button class="btn btn-slate" type="button" id="btnSetup" onclick="startSetup()">${svg('check', 15)} Aktifkan ANGULA</button>
+          <button class="btn btn-slate" type="button" id="btnSetup" onclick="startSetup()">${svg('check', 15)} Aktifkan ARTHA</button>
           <div id="setupMsg" style="margin-top:14px;color:var(--text-muted);font-size:13px;"></div>
         </div>`;
     }
@@ -328,7 +328,7 @@ function angulaPrompt(msg, title = 'Input', defaultValue = '', placeholder = '')
       const targetId = id === 'data-siswa' ? 'data-murid' : id;
       if (typeof dashCatatKerja_ === 'function') dashCatatKerja_(state.currentMenu);
       state.currentMenu = targetId;
-      localStorage.setItem('angula_last_menu', targetId);
+      localStorage.setItem('artha_last_menu', targetId);
       setActiveMenu(targetId);
 
       if (window.innerWidth <= 768) { document.body.classList.remove('sidebar-open'); }
@@ -404,7 +404,7 @@ function angulaPrompt(msg, title = 'Input', defaultValue = '', placeholder = '')
       if (s.FotoGuruUrl) { avatar.innerHTML = `<img src="${s.FotoGuruUrl}" alt="Foto">`; }
       else { avatar.textContent = name.charAt(0).toUpperCase(); }
 
-      document.getElementById('sideSchoolName').textContent = s.NamaSekolah || 'ANGULA';
+      document.getElementById('sideSchoolName').textContent = s.NamaSekolah || 'ARTHA';
       document.getElementById('sideNpsn').textContent = `NPSN: ${s.NPSN || '-'}`;
       const logoBox = document.getElementById('sideLogoBox');
       if (s.LogoUrl) { logoBox.innerHTML = `<img src="${s.LogoUrl}" alt="Logo">`; }

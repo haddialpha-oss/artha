@@ -2,10 +2,10 @@
 
 function getOrCreateDriveFolder_(ss) {
   const props = PropertiesService.getUserProperties();
-  const tersimpan = wisnuFolderAktif(props.getProperty('ANGULA_MEDIA_FOLDER_ID'));
+  const tersimpan = wisnuFolderAktif(props.getProperty('ARTHA_MEDIA_FOLDER_ID'));
   if (tersimpan) return tersimpan;
-  const folder = wisnuEnsureSubFolder(wisnuEnsureAppFolder(ANGULA_FOLDER_NAME_), FOTO_FOLDER_NAME_);
-  props.setProperty('ANGULA_MEDIA_FOLDER_ID', folder.getId());
+  const folder = wisnuEnsureSubFolder(wisnuEnsureAppFolder(ARTHA_FOLDER_NAME_), FOTO_FOLDER_NAME_);
+  props.setProperty('ARTHA_MEDIA_FOLDER_ID', folder.getId());
   return folder;
 }
 

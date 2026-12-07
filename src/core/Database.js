@@ -57,7 +57,7 @@ function getOrCreateSheet_(ss, name, headers) {
 
 function ensureSheetsInitialized_() {
   const ss = getSpreadsheet_();
-  const schemaKey = 'angula_schema_' + APP_VERSION + '_' + ss.getId();
+  const schemaKey = 'artha_schema_' + APP_VERSION + '_' + ss.getId();
 
   // Cache saja tidak cukup: sheet bisa dihapus manual saat cache masih berlaku.
   // Cek keberadaan sheet dulu (satu panggilan murah), baru percaya cache.

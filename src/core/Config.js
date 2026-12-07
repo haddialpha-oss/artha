@@ -1,11 +1,11 @@
 // ARTHA — core/Config
 
 /**
- * ANGULA - Backend Google Apps Script (Code.gs)
+ * ARTHA (All-Rounder Teacher Assistant) - Konfigurasi & konstanta
  * Selaras dengan frontend Index.txt + Index p2.txt
  */
 
-const APP_VERSION = 'Tahap 5.2';
+const APP_VERSION = 'ARTHA 0.1.0';
 
 const SHEET_NAMES = {
   SETTINGS: 'Settings',
@@ -31,11 +31,11 @@ const SHEET_NAMES = {
 
 /* ================= WORKSPACE PER GURU (multi-tenant) =================
  * 💝_WISNU_untuk_GURU_INDONESIA
- *   |_ ANGULA
- *        |_ Angula_database   (Google Sheet)
+ *   |_ ARTHA
+ *        |_ ARTHA_database   (Google Sheet)
  *        |_ Folder foto
  * Semua dibuat di Google Drive guru yang membuka aplikasi (deploy: Execute as User accessing).
  */
-const ANGULA_FOLDER_NAME_ = 'ANGULA';
-const DB_FILE_NAME_ = 'Angula_database';
+const ARTHA_FOLDER_NAME_ = 'ARTHA';
+const DB_FILE_NAME_ = 'ARTHA_database';
 const FOTO_FOLDER_NAME_ = 'Folder foto';

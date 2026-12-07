@@ -35,8 +35,8 @@
       foto: {}, fotoKelas: '', sertakanSekolah: true, maksKurang: 3, logoCover: 'tutwuri',
       draft: {}, dirty: false, saving: false, req: 0, calc: {}, tabelEdit: []
     };
-    try { raporState.tanggal = localStorage.getItem('angula_rapor_tanggal') || ''; } catch (e) {}
-    try { raporState.logoCover = localStorage.getItem('angula_rapor_logo') || 'tutwuri'; } catch (e) {}
+    try { raporState.tanggal = localStorage.getItem('artha_rapor_tanggal') || ''; } catch (e) {}
+    try { raporState.logoCover = localStorage.getItem('artha_rapor_logo') || 'tutwuri'; } catch (e) {}
 
     window.addEventListener('beforeunload', e => {
       if (raporState.dirty) { e.preventDefault(); e.returnValue = ''; }
@@ -345,12 +345,12 @@
       if (kind === 'semester') { ns.semester = value; rpBuatDraft_(); }
       else if (kind === 'target') ns.target = value;
       else if (kind === 'sekolah') ns.sertakanSekolah = !!value;
-      else if (kind === 'logo') { ns.logoCover = value; try { localStorage.setItem('angula_rapor_logo', value); } catch (e) {} }
+      else if (kind === 'logo') { ns.logoCover = value; try { localStorage.setItem('artha_rapor_logo', value); } catch (e) {} }
       else if (kind === 'maks') { ns.maksKurang = Math.max(0, parseInt(value, 10) || 0); }
       else if (kind === 'tanggal') {
         if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return;
         ns.tanggal = value;
-        try { localStorage.setItem('angula_rapor_tanggal', value); } catch (e) {}
+        try { localStorage.setItem('artha_rapor_tanggal', value); } catch (e) {}
       }
       renderRaporView_();
     }

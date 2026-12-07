@@ -5,15 +5,15 @@
  * ============================================================ */
 /**
  * Backup.js — FILE BARU di project Apps Script (tidak mengubah Code.js).
- * Backup disimpan di: 💝_WISNU_untuk_GURU_INDONESIA / ANGULA / Backup
- * Bergantung pada: WisnuLib.js, ANGULA_FOLDER_NAME_, SHEET_NAMES, APP_VERSION,
+ * Backup disimpan di: 💝_WISNU_untuk_GURU_INDONESIA / ARTHA / Backup
+ * Bergantung pada: WisnuLib.js, ARTHA_FOLDER_NAME_, SHEET_NAMES, APP_VERSION,
  * getSpreadsheet_, getTz_, withLock_, ensureSheetsInitialized_ (semuanya sudah ada).
  */
 const BACKUP_FOLDER_NAME_ = 'Backup';
-const BACKUP_PREFIX_ = 'Angula_database_backup_';
+const BACKUP_PREFIX_ = 'ARTHA_database_backup_';
 
 function getBackupFolder_() {
-  return wisnuEnsureSubFolder(wisnuEnsureAppFolder(ANGULA_FOLDER_NAME_), BACKUP_FOLDER_NAME_);
+  return wisnuEnsureSubFolder(wisnuEnsureAppFolder(ARTHA_FOLDER_NAME_), BACKUP_FOLDER_NAME_);
 }
 
 /** Daftar backup (terbaru dulu). `created` berupa milidetik (angka) agar aman dikirim ke browser. */
@@ -43,7 +43,7 @@ function backupBuatInternal_(label) {
   const bersih = String(label || '').replace(/[^a-zA-Z0-9_-]/g, '');
   const nama = BACKUP_PREFIX_ + stamp + (bersih ? '_' + bersih : '');
   const file = DriveApp.getFileById(ss.getId()).makeCopy(nama, getBackupFolder_());
-  try { CacheService.getUserCache().remove('angula_dash_bk_' + ss.getId()); } catch (e) {}
+  try { CacheService.getUserCache().remove('artha_dash_bk_' + ss.getId()); } catch (e) {}
   return { id: file.getId(), name: nama };
 }
 
@@ -62,7 +62,7 @@ function hapusBackupData(backupId) {
   return withLock_(() => {
     if (!backupDaftar_().some(b => b.id === backupId)) throw new Error('Backup tidak ditemukan di folder Backup Anda.');
     DriveApp.getFileById(backupId).setTrashed(true);
-    try { CacheService.getUserCache().remove('angula_dash_bk_' + getSpreadsheet_().getId()); } catch (e) {}
+    try { CacheService.getUserCache().remove('artha_dash_bk_' + getSpreadsheet_().getId()); } catch (e) {}
     return backupDaftar_();
   });
 }
@@ -79,7 +79,7 @@ function restoreDataDariBackup(backupId) {
     if (!backupDaftar_().some(b => b.id === backupId)) throw new Error('Backup tidak ditemukan di folder Backup Anda.');
     const src = SpreadsheetApp.openById(backupId);
     if (!src.getSheetByName(SHEET_NAMES.SETTINGS) || !src.getSheetByName(SHEET_NAMES.ROMBEL)) {
-      throw new Error('File ini bukan backup ANGULA yang valid.');
+      throw new Error('File ini bukan backup ARTHA yang valid.');
     }
     const ss = getSpreadsheet_();
     const pengaman = backupBuatInternal_('sebelum_restore');
@@ -104,7 +104,7 @@ function restoreDataDariBackup(backupId) {
       }
     });
 
-    try { CacheService.getUserCache().remove('angula_schema_' + APP_VERSION + '_' + ss.getId()); } catch (e) {}
+    try { CacheService.getUserCache().remove('artha_schema_' + APP_VERSION + '_' + ss.getId()); } catch (e) {}
     ensureSheetsInitialized_();
     SpreadsheetApp.flush();
     return { ok: true, pengaman: pengaman.name, jumlahSheet: srcSheets.length };
@@ -114,7 +114,8 @@ function restoreDataDariBackup(backupId) {
 /* ============================================================
  * BACKUP FILE: UNDUH KE KOMPUTER & RESTORE DARI FILE
  * ============================================================ */
-const BACKUP_FILE_FORMAT_ = 'ANGULA_BACKUP';
+const BACKUP_FILE_FORMAT_ = 'ARTHA_BACKUP';
+const BACKUP_FILE_FORMAT_LAMA_ = 'ANGULA_BACKUP'; // backup dari aplikasi ANGULA tetap bisa dipulihkan
 const BACKUP_FILE_VERSION_ = 1;
 
 function backupSerialisasi_(ss) {
@@ -158,15 +159,15 @@ function restoreDataDariFile(jsonText) {
   return withLock_(() => {
     let data;
     try { data = JSON.parse(jsonText); }
-    catch (e) { throw new Error('File tidak terbaca. Pastikan Anda memilih file .json hasil unduhan backup ANGULA.'); }
+    catch (e) { throw new Error('File tidak terbaca. Pastikan Anda memilih file .json hasil unduhan backup ARTHA.'); }
 
-    if (!data || data.format !== BACKUP_FILE_FORMAT_ || !Array.isArray(data.sheets)) {
-      throw new Error('File ini bukan backup ANGULA yang valid.');
+    if (!data || (data.format !== BACKUP_FILE_FORMAT_ && data.format !== BACKUP_FILE_FORMAT_LAMA_) || !Array.isArray(data.sheets)) {
+      throw new Error('File ini bukan backup ARTHA yang valid.');
     }
     const ada = {};
     data.sheets.forEach(s => { if (s && s.name) ada[s.name] = true; });
     if (!ada[SHEET_NAMES.SETTINGS] || !ada[SHEET_NAMES.ROMBEL]) {
-      throw new Error('File ini bukan backup ANGULA yang valid (sheet inti tidak ditemukan).');
+      throw new Error('File ini bukan backup ARTHA yang valid (sheet inti tidak ditemukan).');
     }
     data.sheets.forEach(s => {
       if (!Array.isArray(s.values)) throw new Error('Isi sheet   + s.name +   rusak.');
@@ -195,7 +196,7 @@ function restoreDataDariFile(jsonText) {
       if (!ada[sh.getName()] && ss.getSheets().length > 1) { try { ss.deleteSheet(sh); } catch (e) {} }
     });
 
-    try { CacheService.getUserCache().remove('angula_schema_' + APP_VERSION + '_' + ss.getId()); } catch (e) {}
+    try { CacheService.getUserCache().remove('artha_schema_' + APP_VERSION + '_' + ss.getId()); } catch (e) {}
     ensureSheetsInitialized_();
     SpreadsheetApp.flush();
     return { ok: true, pengaman: pengaman.name, jumlahSheet: data.sheets.length };

@@ -3,7 +3,7 @@
 function doGet() {
   const out = HtmlService.createTemplateFromFile('Index')
     .evaluate()
-    .setTitle('ANGULA — Administrasi Guru & Wali Kelas')
+    .setTitle('ARTHA — All-Rounder Teacher Assistant')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
   try {

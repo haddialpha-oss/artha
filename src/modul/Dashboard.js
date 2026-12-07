@@ -40,7 +40,7 @@ function dashStatusKode_(st) {
 function dashBackupTerakhir_(ss) {
   try {
     const cache = CacheService.getUserCache();
-    const key = 'angula_dash_bk_' + ss.getId();
+    const key = 'artha_dash_bk_' + ss.getId();
     const hit = cache.get(key);
     if (hit !== null) return hit === '' ? null : Number(hit);
     const list = backupDaftar_().filter(b => !b.otomatis);

@@ -3,7 +3,7 @@
     const DEV_INFO = {
       nama: 'Wisnu Hadi Santoso',
       peran: 'Guru SLBN 1 Lubuk Basung',
-      deskripsi: 'ANGULA dikembangkan dengan penuh dedikasi oleh <b>Wisnu Hadi Santoso</b>, seorang pendidik yang percaya bahwa teknologi harus menjadi jembatan untuk memuliakan profesi guru. Aplikasi ini terus dikembangkan secara berkelanjutan untuk menjawab kebutuhan administrasi guru kelas dan wali kelas di Indonesia.',
+      deskripsi: 'ARTHA dikembangkan dengan penuh dedikasi oleh <b>Wisnu Hadi Santoso</b>, seorang pendidik yang percaya bahwa teknologi harus menjadi jembatan untuk memuliakan profesi guru. Aplikasi ini terus dikembangkan secara berkelanjutan untuk menjawab kebutuhan administrasi guru kelas dan wali kelas di Indonesia.',
       motto: 'Memuliakan Guru, Mencerdaskan Generasi.',
       foto: 'https://drive.google.com/thumbnail?id=1LBb65o9MgLG2UZzugHJFVQHoFIpB2mWM&sz=w500',
       wa: '6281374919017',
@@ -71,11 +71,11 @@
     }
 
     function renderBackupData() {
-      document.getElementById('main').innerHTML = bkHeader_('Backup Data', 'Salinan lengkap database ANGULA, tersimpan di Google Drive Anda sendiri.') + `
+      document.getElementById('main').innerHTML = bkHeader_('Backup Data', 'Salinan lengkap database ARTHA, tersimpan di Google Drive Anda sendiri.') + `
         <div class="card" style="margin-bottom:16px;">
           <div class="card-title">Buat Cadangan</div>
           <p class="card-subtitle" style="margin:4px 0 14px;">Backup berisi seluruh data (rombel, murid, nilai, jurnal, dll.) dan disimpan di folder
-            <b>💝_WISNU_untuk_GURU_INDONESIA / ANGULA / Backup</b>. Foto tetap berada di <b>Folder foto</b>.</p>
+            <b>💝_WISNU_untuk_GURU_INDONESIA / ARTHA / Backup</b>. Foto tetap berada di <b>Folder foto</b>.</p>
           <div style="display:flex;gap:10px;flex-wrap:wrap;">
             <button class="btn btn-slate" type="button" id="btnBuatBackup" onclick="bkBuat()">${svg('download', 15)} Buat Backup Sekarang</button>
             <button class="btn btn-white" type="button" onclick="bkUnduh('', this)">${svg('download', 15)} Unduh Data ke Komputer</button>
@@ -90,11 +90,11 @@
       document.getElementById('main').innerHTML = bkHeader_('Restore Data', 'Kembalikan database ke kondisi dari salah satu file backup.') + `
         <div class="card" style="margin-bottom:16px;border:1px solid #fecaca;background:var(--danger-bg);color:#7f1d1d;">
           <b>Perhatian.</b> Restore akan <b>menimpa seluruh data saat ini</b> dengan data dari backup yang dipilih.
-          Sebelum menimpa, ANGULA otomatis membuat backup pengaman bernama <i>…_sebelum_restore</i> sehingga Anda tetap bisa kembali.
+          Sebelum menimpa, ARTHA otomatis membuat backup pengaman bernama <i>…_sebelum_restore</i> sehingga Anda tetap bisa kembali.
         </div>
         <div class="card" style="margin-bottom:16px;">
           <div class="card-title">Pulihkan dari File di Komputer</div>
-          <p class="card-subtitle" style="margin:4px 0 14px;">Pilih file <b>.json</b> hasil unduhan backup ANGULA.</p>
+          <p class="card-subtitle" style="margin:4px 0 14px;">Pilih file <b>.json</b> hasil unduhan backup ARTHA.</p>
           <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
             <input type="file" id="bkFileInput" accept=".json,application/json" onchange="bkPilihFile(this)">
             <button class="btn btn-slate" type="button" id="btnRestoreFile" onclick="bkRestoreDariFile()" disabled>${svg('upload', 15)} Pulihkan dari File</button>
@@ -167,7 +167,7 @@
       const input = document.getElementById('bkFileInput');
       const f = input && input.files && input.files[0];
       if (!f) { toast('Pilih file backup (.json) terlebih dahulu.'); return; }
-      if (f.size > 30 * 1024 * 1024) { toast('File terlalu besar (maks. 30 MB). Pastikan ini file backup ANGULA.'); return; }
+      if (f.size > 30 * 1024 * 1024) { toast('File terlalu besar (maks. 30 MB). Pastikan ini file backup ARTHA.'); return; }
       const ok = await angulaConfirm(
         'Seluruh data saat ini akan DITIMPA dengan isi file:\\n\\n' + f.name +
         '\\n\\nBackup pengaman otomatis dibuat lebih dulu. Lanjutkan?', 'Restore dari File');
@@ -240,17 +240,17 @@
           </ul>
         </div>`;
 
-      document.getElementById('main').innerHTML = bkHeader_('Tentang Aplikasi', 'ANGULA — Administrasi Guru & Wali Kelas') + `
+      document.getElementById('main').innerHTML = bkHeader_('Tentang Aplikasi', 'ARTHA — All-Rounder Teacher Assistant') + `
         <div class="card" style="padding:36px;line-height:1.8;max-width:900px;">
           <div style="text-align:center;margin-bottom:26px;">
-            <h1 style="color:var(--green-dark);font-size:28px;font-weight:800;margin-bottom:6px;">🌟 ANGULA</h1>
-            <h3 style="color:var(--text-muted);font-size:15px;font-weight:600;">Administrasi Guru &amp; Wali Kelas</h3>
+            <h1 style="color:var(--green-dark);font-size:28px;font-weight:800;margin-bottom:6px;">🌟 ARTHA</h1>
+            <h3 style="color:var(--text-muted);font-size:15px;font-weight:600;">All-Rounder Teacher Assistant</h3>
             <div class="card-subtitle" style="margin-top:6px;">Versi ${esc(ver)}</div>
           </div>
 
           <p style="font-size:14px;margin-bottom:16px;text-align:justify;">
-            <b>ANGULA</b> adalah platform <i>web-app</i> yang dirancang untuk mempermudah, mempercepat, dan merapikan seluruh administrasi
-            guru kelas dan wali kelas. Dibangun di atas <b>Google Workspace (Google Apps Script)</b>, ANGULA memastikan data Anda
+            <b>ARTHA</b> adalah platform <i>web-app</i> yang dirancang untuk mempermudah, mempercepat, dan merapikan seluruh administrasi
+            guru all-rounder: guru kelas, wali kelas, sekaligus guru mapel. Dibangun di atas <b>Google Workspace (Google Apps Script)</b>, ARTHA memastikan data Anda
             tersimpan dengan aman, privat, dan dapat diakses kapan saja.
           </p>
           <p style="font-size:14px;margin-bottom:26px;text-align:justify;">
@@ -261,7 +261,7 @@
           <hr style="border:none;border-top:1px dashed var(--border-light);margin:26px 0;">
 
           <h3 style="color:var(--green-dark);font-size:17px;font-weight:800;margin-bottom:6px;">✨ Fitur Unggulan</h3>
-          <p style="font-size:13.5px;margin-bottom:16px;">Modul-modul ANGULA saling terintegrasi, mulai dari data dasar hingga rapor:</p>
+          <p style="font-size:13.5px;margin-bottom:16px;">Modul-modul ARTHA saling terintegrasi, mulai dari data dasar hingga rapor:</p>
 
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-bottom:26px;">
             ${modul('1. Manajemen Data Terpusat', [
@@ -298,9 +298,9 @@
           <div style="border:2px solid var(--success);background:var(--success-bg);padding:22px;border-radius:12px;">
             <h3 style="color:#065F46;font-size:16px;font-weight:800;margin-bottom:10px;">🔒 Keamanan dan Privasi Data</h3>
             <p style="font-size:13.5px;color:#047857;margin-bottom:10px;">
-              Kami menjunjung tinggi privasi Anda. ANGULA menggunakan arsitektur berbasis Cloud milik Anda sendiri.</p>
+              Kami menjunjung tinggi privasi Anda. ARTHA menggunakan arsitektur berbasis Cloud milik Anda sendiri.</p>
             <ul style="margin-left:20px;font-size:13.5px;color:#047857;line-height:1.7;">
-              <li>Data (Spreadsheet, foto) tersimpan di folder <b>💝_WISNU_untuk_GURU_INDONESIA / ANGULA</b> di Google Drive pribadi Anda.</li>
+              <li>Data (Spreadsheet, foto) tersimpan di folder <b>💝_WISNU_untuk_GURU_INDONESIA / ARTHA</b> di Google Drive pribadi Anda.</li>
               <li><b>Pengembang tidak memiliki akses</b> untuk melihat, membaca, atau memodifikasi data Anda.</li>
             </ul>
           </div>

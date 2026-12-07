@@ -13,16 +13,16 @@ function getSetupStatus() {
   }
 }
 
-/** Tombol "Aktifkan ANGULA": cek / buat folder + database. Aman dijalankan berulang. */
+/** Tombol "Aktifkan ARTHA": cek / buat folder + database. Aman dijalankan berulang. */
 function setupWorkspace() {
   return withLock_(() => {
     const props = PropertiesService.getUserProperties();
     const root = wisnuEnsureParentFolder();
-    const appFolder = wisnuEnsureSubFolder(root, ANGULA_FOLDER_NAME_);
+    const appFolder = wisnuEnsureSubFolder(root, ARTHA_FOLDER_NAME_);
     const fotoFolder = wisnuEnsureSubFolder(appFolder, FOTO_FOLDER_NAME_);
-    props.setProperty('ANGULA_MEDIA_FOLDER_ID', fotoFolder.getId());
+    props.setProperty('ARTHA_MEDIA_FOLDER_ID', fotoFolder.getId());
 
-    // Database: pakai yang sudah ada di folder ANGULA, kalau belum ada buat baru.
+    // Database: pakai yang sudah ada di folder ARTHA, kalau belum ada buat baru.
     let ss = null;
     let baru = false;
     const files = appFolder.getFilesByName(DB_FILE_NAME_);
@@ -60,25 +60,6 @@ function setupWorkspace() {
       databaseUrl: ss.getUrl()
     };
   });
-}
-
-/**
- * KHUSUS PEMILIK APLIKASI — jalankan SEKALI dari editor Apps Script (Run).
- * Menyalin ID spreadsheet & folder foto lama (Script Properties / spreadsheet terikat)
- * ke User Properties akunmu, supaya data lamamu tetap dipakai.
- */
-function migrasiDataPemilik() {
-  const sp = PropertiesService.getScriptProperties();
-  const up = PropertiesService.getUserProperties();
-  let id = sp.getProperty('SPREADSHEET_ID');
-  if (!id) {
-    try { const a = SpreadsheetApp.getActiveSpreadsheet(); if (a) id = a.getId(); } catch (e) {}
-  }
-  if (!id) throw new Error('SPREADSHEET_ID lama tidak ditemukan. Isi manual: up.setProperty("SPREADSHEET_ID", "<id-sheet-mu>").');
-  up.setProperty('SPREADSHEET_ID', id);
-  const fid = sp.getProperty('ANGULA_MEDIA_FOLDER_ID');
-  if (fid) up.setProperty('ANGULA_MEDIA_FOLDER_ID', fid);
-  Logger.log('Migrasi selesai. SPREADSHEET_ID=' + id + (fid ? ' | FOLDER=' + fid : ''));
 }
 
 const WISNU_PARENT_NAME = '💝_WISNU_untuk_GURU_INDONESIA';
@@ -127,7 +108,7 @@ function wisnuEnsureSubFolder(parent, nama) {
   return it.hasNext() ? it.next() : parent.createFolder(nama);
 }
 
-/** Folder aplikasi di bawah folder induk, mis. wisnuEnsureAppFolder('ANGULA'). */
+/** Folder aplikasi di bawah folder induk, mis. wisnuEnsureAppFolder('ARTHA'). */
 function wisnuEnsureAppFolder(namaApp) {
   return wisnuEnsureSubFolder(wisnuEnsureParentFolder(), namaApp);
 }
