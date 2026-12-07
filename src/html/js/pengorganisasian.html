@@ -1,0 +1,951 @@
+<script>
+    /* ================= PENGORGANISASIAN PEMBELAJARAN ================= */
+    function getSLBMetaByTingkat(jenisSekolah, tingkat) {
+      const t = String(tingkat || '').trim().toUpperCase();
+      const js = String(jenisSekolah || '').trim().toLowerCase();
+      const isSLB = js.indexOf('luar biasa') !== -1 || js.indexOf('slb') !== -1;
+      const isKelasAkhir = (t === 'VI' || t === '6' || t === 'IX' || t === '9' || t === 'XII' || t === '12');
+
+      let jenjangSLB = 'Reguler';
+      let menitPerJP = 35;
+      if (t === 'I' || t === '1' || t === 'II' || t === '2' || t === 'III' || t === '3' || t === 'IV' || t === '4' || t === 'V' || t === '5' || t === 'VI' || t === '6') {
+        jenjangSLB = isSLB ? 'SDLB' : 'SD';
+        menitPerJP = isSLB ? 30 : 35;
+      } else if (t === 'VII' || t === '7' || t === 'VIII' || t === '8' || t === 'IX' || t === '9') {
+        jenjangSLB = isSLB ? 'SMPLB' : 'SMP';
+        menitPerJP = isSLB ? 35 : 40;
+      } else if (t === 'X' || t === '10' || t === 'XI' || t === '11' || t === 'XII' || t === '12') {
+        jenjangSLB = isSLB ? 'SMALB' : 'SMA';
+        menitPerJP = isSLB ? 40 : 45;
+      }
+
+      const isTingkatAtas = (
+        t === 'VII' || t === '7' || t === 'VIII' || t === '8' || t === 'IX' || t === '9' ||
+        t === 'X' || t === '10' || t === 'XI' || t === '11' || t === 'XII' || t === '12'
+      );
+
+      const m1 = 20;
+      const m2 = isKelasAkhir ? 12 : 16;
+      const i1 = (isSLB && isTingkatAtas) ? 15 : m1;
+      const i2 = (isSLB && isTingkatAtas) ? (isKelasAkhir ? 9 : 12) : m2;
+
+      return {
+        mingguSem1: m1,
+        mingguSem2: m2,
+        intraSem1: i1,
+        intraSem2: i2,
+        isSLB,
+        isTingkatAtas,
+        isKelasAkhir,
+        jenjangSLB,
+        menitPerJP
+      };
+    }
+
+    function isSLBKelompokPenuh(namaMapel) {
+      const n = String(namaMapel || '').toLowerCase();
+      return n.indexOf('keterampilan') !== -1 || n.indexOf('kebutuhan khusus') !== -1 || n.indexOf('muatan lokal') !== -1 || n.indexOf('mulok') !== -1;
+    }
+
+    function distributeMin2JPAligned(targetTotal, active1, active2) {
+      const w1 = Array(20).fill(0);
+      const w2 = Array(20).fill(0);
+      const target = Math.max(0, Math.round(Number(targetTotal || 0)));
+      const a1 = Math.max(0, Math.min(20, Number(active1 || 0)));
+      const a2 = Math.max(0, Math.min(20, Number(active2 || 0)));
+      const totW = a1 + a2;
+
+      if (target <= 0 || totW <= 0) return { w1, w2 };
+
+      if (target < 2 * totW) {
+        const slotsNeeded = Math.max(1, Math.round(target / 2));
+        const s1Slots = Math.min(a1, Math.round(slotsNeeded * (a1 / totW)));
+        const s2Slots = Math.min(a2, Math.max(0, slotsNeeded - s1Slots));
+        for (let w = 0; w < s1Slots; w++) w1[w] = 2;
+        for (let w = 0; w < s2Slots; w++) w2[w] = 2;
+        return { w1, w2 };
+      }
+
+      const rawPerWeek = target / totW;
+      let evenBase = Math.max(2, Math.floor(rawPerWeek / 2) * 2);
+      for (let w = 0; w < a1; w++) w1[w] = evenBase;
+      for (let w = 0; w < a2; w++) w2[w] = evenBase;
+
+      let sisa = target - (evenBase * totW);
+      let extraPairs = Math.floor(sisa / 2);
+      if (extraPairs > 0) {
+        const extra1 = Math.min(a1, Math.round(extraPairs * (a1 / totW)));
+        const extra2 = Math.min(a2, Math.max(0, extraPairs - extra1));
+        for (let w = 0; w < extra1; w++) w1[w] += 2;
+        for (let w = 0; w < extra2; w++) w2[w] += 2;
+      }
+
+      return { w1, w2 };
+    }
+
+    function orderRowsKokuLast(rows) {
+      const intra = (rows || []).filter(r => r.jenis !== 'Kokurikuler');
+      const koku = (rows || []).filter(r => r.jenis === 'Kokurikuler');
+      return [...intra, ...koku];
+    }
+
+    function renderPengorganisasian() {
+      document.getElementById('main').innerHTML = `
+        <div class="page-header no-print">
+          <div class="page-title">
+            <h1>Pengorganisasian Pembelajaran</h1>
+            <div class="page-subtitle">Sebaran JP mingguan S1M1–S2M20 (minimal 2 JP, selaras Sem 1 & Sem 2, siap 2 pola jadwal SLB).</div>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-white" type="button" onclick="window.print()">${svg('printer', 15)} Cetak / PDF</button>
+            <button class="btn btn-slate" type="button" id="btnSaveOrg" onclick="savePengorganisasianForm()">${svg('check', 15)} Simpan Pengorganisasian</button>
+          </div>
+        </div>
+        <div id="orgWorkspace" class="loading">Memuat data pengorganisasian pembelajaran...</div>
+      `;
+      fetchPengorganisasian();
+    }
+
+    function fetchPengorganisasian() {
+      const existingRombels = Array.isArray(state.listRombel) ? state.listRombel : [];
+
+      google.script.run
+        .withSuccessHandler(res => {
+          if (!res) toast('Data tersimpan gagal dimuat dari server (respon kosong). Cek Code.js terbaru.');
+          const incomingRombels = (res && Array.isArray(res.rombelList) && res.rombelList.length > 0)
+            ? res.rombelList
+            : existingRombels;
+
+          state.listRombel = incomingRombels;
+          state.kurikulerItems = (res && res.kurikulerItems) || state.kurikulerItems || [];
+          state.orgSavedList = (res && res.savedList) || state.orgSavedList || [];
+
+          const s = (res && res.settings) || (state.dashboard && state.dashboard.settings) || {};
+          if (!state.orgSelectedKelasId && state.listRombel.length > 0) {
+            const matchTA = state.listRombel.find(r => r.tahunAjaran === s.TahunAjaranAktif);
+            state.orgSelectedKelasId = (matchTA || state.listRombel[0]).id;
+          }
+          // orgSelectedTA will be set from saved data in loadOrgForSelectedRombel()
+
+          loadOrgForSelectedRombel();
+          renderOrgWorkspace();
+        })
+        .withFailureHandler(err => {
+          if (existingRombels.length > 0) {
+            state.listRombel = existingRombels;
+            if (!state.orgSelectedKelasId) state.orgSelectedKelasId = existingRombels[0].id;
+            loadOrgForSelectedRombel();
+            renderOrgWorkspace();
+            toast('Memakai data rombel lokal (cek fungsi getPengorganisasianData di Code.js).');
+          } else {
+            document.getElementById('orgWorkspace').innerHTML = `<div style="color:var(--danger);">Gagal memuat pengorganisasian: ${esc(err.message)}</div>`;
+          }
+        })
+        .getPengorganisasianData();
+    }
+
+    function onChangeOrgRombel(kelasId) {
+      state.orgSelectedKelasId = kelasId;
+      const rm = (state.listRombel || []).find(r => r.id === kelasId);
+      const s = (state.dashboard && state.dashboard.settings) || {};
+      state.orgSelectedTA = (rm && rm.tahunAjaran) || s.TahunAjaranAktif || state.orgSelectedTA || '';
+      loadOrgForSelectedRombel();
+      renderOrgWorkspace();
+    }
+
+    function buildInitialMatrixForRombel(rm) {
+      const fNorm = String((rm && rm.fase) || '').trim().toLowerCase();
+      const tNorm = String((rm && rm.tingkat) || '').trim().toLowerCase();
+
+      const matched = (state.kurikulerItems || []).filter(k => {
+        if (k.jenis !== 'Intrakurikuler' && k.jenis !== 'Kokurikuler') return false;
+        const kf = String(k.fase || '').trim().toLowerCase();
+        const kt = String(k.tingkat || '').trim().toLowerCase();
+        if (fNorm && tNorm) return kf === fNorm && kt === tNorm;
+        if (tNorm) return kt === tNorm;
+        if (fNorm) return kf === fNorm;
+        return true;
+      });
+
+      const intraList = matched.filter(k => k.jenis === 'Intrakurikuler');
+      const kokuList = matched.filter(k => k.jenis === 'Kokurikuler');
+
+      const rows = [];
+
+      intraList.forEach(m => {
+        rows.push({
+          kurikulerId: m.id,
+          jenis: 'Intrakurikuler',
+          nama: m.namaKurikuler,
+          kode: m.kode || '',
+          jpIntraTahun: Number(m.alokasiIntra || 0),
+          jpKoTahun: Number(m.alokasiKoku || 0),
+          w1: Array(20).fill(0),
+          w2: Array(20).fill(0)
+        });
+      });
+
+      const sumKokuMapel = intraList.reduce((acc, m) => acc + Number(m.alokasiKoku || 0), 0);
+      if (kokuList.length > 0) {
+        kokuList.forEach(k => {
+          const targetJp = Number(k.alokasiKoku || k.totalJP || 0);
+          rows.push({
+            kurikulerId: k.id,
+            jenis: 'Kokurikuler',
+            nama: k.namaKurikuler,
+            kode: k.kode || 'KO',
+            jpIntraTahun: 0,
+            jpKoTahun: targetJp,
+            w1: Array(20).fill(0),
+            w2: Array(20).fill(0)
+          });
+        });
+      } else {
+        rows.push({
+          kurikulerId: 'AUTO_KO',
+          jenis: 'Kokurikuler',
+          nama: 'Kokurikuler',
+          kode: 'KO',
+          jpIntraTahun: 0,
+          jpKoTahun: sumKokuMapel,
+          w1: Array(20).fill(0),
+          w2: Array(20).fill(0)
+        });
+      }
+
+      const ekskuls = (state.kurikulerItems || [])
+        .filter(k => k.jenis === 'Ekstrakurikuler')
+        .map(e => ({
+          kurikulerId: e.id,
+          nama: e.namaKurikuler,
+          kode: e.kode || '',
+          pembina: e.guruMapel || '',
+          jadwal: '',
+          catatan: e.catatan || ''
+        }));
+
+      return { rows: orderRowsKokuLast(rows), ekskuls };
+    }
+
+    function loadOrgForSelectedRombel() {
+      const rm = (state.listRombel || []).find(r => r.id === state.orgSelectedKelasId);
+      if (!rm) {
+        state.orgMatrixRows = [];
+        state.orgEkskulRows = [];
+        return;
+      }
+      const meta = getSLBMetaByTingkat(rm.jenisSekolah, rm.tingkat);
+      
+      // Cari data tersimpan: prioritaskan kelasId, lalu cocokkan tahunAjaran (jika ada), lalu ambil record terbaru
+      const savedForKelas = (state.orgSavedList || []).filter(x => String(x.kelasId).trim() === String(rm.id).trim());
+      let saved = null;
+      if (savedForKelas.length > 0) {
+        // Coba cocokkan dengan orgSelectedTA jika sudah ada
+        if (state.orgSelectedTA) {
+          saved = savedForKelas.find(x => String(x.tahunAjaran).trim() === String(state.orgSelectedTA).trim());
+        }
+        // Fallback: cocokkan dengan tahunAjaran rombel
+        if (!saved) {
+          saved = savedForKelas.find(x => String(x.tahunAjaran).trim() === String(rm.tahunAjaran).trim());
+        }
+        // Fallback: ambil record terbaru (UpdatedAt paling baru)
+        if (!saved) {
+          saved = savedForKelas.reduce((latest, cur) => {
+            return (cur.updatedAt || '') > (latest.updatedAt || '') ? cur : latest;
+          });
+        }
+      }
+
+      if (saved) {
+        state.orgSelectedTA = saved.tahunAjaran || rm.tahunAjaran || state.orgSelectedTA || '';
+        state.orgMingguSem1 = saved.mingguSem1 || meta.mingguSem1;
+        state.orgMingguSem2 = saved.mingguSem2 || meta.mingguSem2;
+        state.orgIntraSem1 = saved.intraSem1 || meta.intraSem1;
+        state.orgIntraSem2 = saved.intraSem2 || meta.intraSem2;
+        const loadedRows = (saved.matrixRows || []).map(r => ({
+          ...r,
+          w1: Array.isArray(r.w1) ? r.w1.slice(0, 20) : Array(20).fill(0),
+          w2: Array.isArray(r.w2) ? r.w2.slice(0, 20) : Array(20).fill(0)
+        }));
+        state.orgMatrixRows = orderRowsKokuLast(loadedRows);
+        state.orgEkskulRows = saved.ekskulRows || [];
+        state.orgCatatan = saved.catatan || '';
+      } else {
+        state.orgSelectedTA = rm.tahunAjaran || state.orgSelectedTA || '';
+        // Panggil backend untuk default minggu efektif (menggunakan getDefaultMingguEfektif)
+        google.script.run
+          .withSuccessHandler(def => {
+            state.orgMingguSem1 = def.mingguSem1 || meta.mingguSem1;
+            state.orgMingguSem2 = def.mingguSem2 || meta.mingguSem2;
+            state.orgIntraSem1 = def.intraSem1 || meta.intraSem1;
+            state.orgIntraSem2 = def.intraSem2 || meta.intraSem2;
+            const init = buildInitialMatrixForRombel(rm);
+            state.orgMatrixRows = init.rows;
+            state.orgEkskulRows = init.ekskuls;
+            state.orgCatatan = '';
+            autoDistributeJP(true);
+            renderOrgWorkspace();
+          })
+          .withFailureHandler(err => {
+            toast('Gagal memuat default: ' + err.message);
+            // Fallback ke meta lokal
+            state.orgMingguSem1 = meta.mingguSem1;
+            state.orgMingguSem2 = meta.mingguSem2;
+            state.orgIntraSem1 = meta.intraSem1;
+            state.orgIntraSem2 = meta.intraSem2;
+            const init = buildInitialMatrixForRombel(rm);
+            state.orgMatrixRows = init.rows;
+            state.orgEkskulRows = init.ekskuls;
+            state.orgCatatan = '';
+            autoDistributeJP(true);
+            renderOrgWorkspace();
+          })
+          .getDefaultMingguEfektif(rm.id);
+        return; // Return early, renderOrgWorkspace called in callback
+      }
+    }
+
+    function syncMatrixWithKurikuler() {
+      const rm = (state.listRombel || []).find(r => r.id === state.orgSelectedKelasId);
+      if (!rm) return;
+      const fresh = buildInitialMatrixForRombel(rm);
+      const existingMap = {};
+      (state.orgMatrixRows || []).forEach(r => { existingMap[r.kurikulerId || r.nama] = r; });
+
+      const merged = fresh.rows.map(fr => {
+        const old = existingMap[fr.kurikulerId || fr.nama];
+        if (!old) return fr;
+        return {
+          ...fr,
+          w1: old.w1 && old.w1.length === 20 ? old.w1 : fr.w1,
+          w2: old.w2 && old.w2.length === 20 ? old.w2 : fr.w2
+        };
+      });
+      state.orgMatrixRows = orderRowsKokuLast(merged);
+      toast('Daftar mapel & kokurikuler disinkronkan dengan Data Kurikuler.');
+      renderOrgWorkspace();
+    }
+
+    function autoDistributeJP(silent) {
+      const rm = (state.listRombel || []).find(r => r.id === state.orgSelectedKelasId);
+      if (!rm) return;
+      const m1 = Math.max(1, Number(state.orgMingguSem1 || 20));
+      const m2 = Math.max(1, Number(state.orgMingguSem2 || 16));
+      const i1 = Math.max(1, Math.min(m1, Number(state.orgIntraSem1 || m1)));
+      const i2 = Math.max(1, Math.min(m2, Number(state.orgIntraSem2 || m2)));
+      const meta = getSLBMetaByTingkat(rm.jenisSekolah, rm.tingkat);
+
+      const intraRows = (state.orgMatrixRows || []).filter(r => r.jenis !== 'Kokurikuler');
+      const kokuRows = (state.orgMatrixRows || []).filter(r => r.jenis === 'Kokurikuler');
+
+      const intraSumSem1 = Array(20).fill(0);
+      const intraSumSem2 = Array(20).fill(0);
+
+      intraRows.forEach(row => {
+        const targetIntra = Number(row.jpIntraTahun || 0);
+        const useFullWeeks = !meta.isSLB || !meta.isTingkatAtas || isSLBKelompokPenuh(row.nama);
+        const active1 = useFullWeeks ? m1 : i1;
+        const active2 = useFullWeeks ? m2 : i2;
+
+        const dist = distributeMin2JPAligned(targetIntra, active1, active2);
+        row.w1 = dist.w1;
+        row.w2 = dist.w2;
+
+        for (let w = 0; w < m1; w++) intraSumSem1[w] += dist.w1[w];
+        for (let w = 0; w < m2; w++) intraSumSem2[w] += dist.w2[w];
+      });
+
+      const sumKoFromMapel = intraRows.reduce((s, r) => s + Number(r.jpKoTahun || 0), 0);
+      kokuRows.forEach((row, idx) => {
+        const targetKo = Number(row.jpKoTahun || (idx === 0 ? sumKoFromMapel : 0) || 0);
+        const w1 = Array(20).fill(0);
+        const w2 = Array(20).fill(0);
+
+        if (targetKo > 0) {
+          if (meta.isSLB && meta.isTingkatAtas && (m1 > i1 || m2 > i2)) {
+            const jpIntraM1 = intraSumSem1[0] || 0;
+            const jpPenuhM1 = intraSumSem1[i1] || 0;
+            const selisihBlok = Math.max(0, jpIntraM1 - jpPenuhM1);
+
+            const koBlok1 = m1 - i1;
+            const koBlok2 = m2 - i2;
+            const totalBlokW = koBlok1 + koBlok2;
+
+            let koPerBlok = Math.min(selisihBlok, Math.floor((targetKo / Math.max(1, totalBlokW)) / 2) * 2);
+            if (koPerBlok < 2 && totalBlokW > 0) koPerBlok = 2;
+
+            let sisaKo = Math.max(0, targetKo - (koPerBlok * totalBlokW));
+            const totalIntraW = i1 + i2;
+            let koPerIntra = totalIntraW > 0 ? Math.floor((sisaKo / totalIntraW) / 2) * 2 : 0;
+
+            let terpakai = (koPerBlok * totalBlokW) + (koPerIntra * totalIntraW);
+            let selisihTarget = targetKo - terpakai;
+            if (selisihTarget >= 2 * totalBlokW) {
+              const tambahBlok = Math.floor(selisihTarget / (2 * totalBlokW)) * 2;
+              koPerBlok += tambahBlok;
+            }
+
+            for (let w = 0; w < i1; w++) w1[w] = koPerIntra;
+            for (let w = i1; w < m1; w++) w1[w] = koPerBlok;
+
+            for (let w = 0; w < i2; w++) w2[w] = koPerIntra;
+            for (let w = i2; w < m2; w++) w2[w] = koPerBlok;
+
+            let finalSum = w1.slice(0, m1).reduce((a, b) => a + b, 0) + w2.slice(0, m2).reduce((a, b) => a + b, 0);
+            let remPairs = Math.floor((targetKo - finalSum) / 2);
+            let ptr1 = i1;
+            let ptr2 = i2;
+            while (remPairs > 0 && (ptr1 < m1 || ptr2 < m2)) {
+              if (ptr1 < m1 && remPairs > 0) { w1[ptr1] += 2; ptr1++; remPairs--; }
+              if (ptr2 < m2 && remPairs > 0) { w2[ptr2] += 2; ptr2++; remPairs--; }
+            }
+          } else {
+            const distKo = distributeMin2JPAligned(targetKo, m1, m2);
+            for (let w = 0; w < m1; w++) w1[w] = distKo.w1[w];
+            for (let w = 0; w < m2; w++) w2[w] = distKo.w2[w];
+          }
+        }
+
+        row.w1 = w1;
+        row.w2 = w2;
+      });
+
+      state.orgMatrixRows = orderRowsKokuLast([...intraRows, ...kokuRows]);
+
+      if (!silent) {
+        toast('Sebaran JP mingguan otomatis dihitung (minimal 2 JP & selaras Semester 1–2).');
+        renderOrgWorkspace();
+      }
+    }
+
+    function applySLBPattern() {
+      const rm = (state.listRombel || []).find(r => r.id === state.orgSelectedKelasId);
+      if (!rm) return;
+      const meta = getSLBMetaByTingkat('Sekolah Luar Biasa', rm.tingkat);
+      state.orgMingguSem1 = meta.mingguSem1;
+      state.orgMingguSem2 = meta.mingguSem2;
+      state.orgIntraSem1 = meta.intraSem1;
+      state.orgIntraSem2 = meta.intraSem2;
+
+      const origJenis = rm.jenisSekolah;
+      rm.jenisSekolah = 'Sekolah Luar Biasa';
+      autoDistributeJP(true);
+      rm.jenisSekolah = origJenis;
+
+      toast(`Pola SLB diterapkan (${meta.jenjangSLB}: ${meta.mingguSem1} + ${meta.mingguSem2} minggu, ${meta.menitPerJP} menit/JP).`);
+      renderOrgWorkspace();
+    }
+
+    function onUpdateOrgWeeks(field, val) {
+      const n = Math.max(1, Math.min(20, Number(val) || 1));
+      state[field] = n;
+      if (state.orgIntraSem1 > state.orgMingguSem1) state.orgIntraSem1 = state.orgMingguSem1;
+      if (state.orgIntraSem2 > state.orgMingguSem2) state.orgIntraSem2 = state.orgMingguSem2;
+      renderOrgWorkspace();
+    }
+
+    function onEditMatrixCell(rowIdx, sem, weekIdx, val) {
+      const num = Math.max(0, Number(val) || 0);
+      const row = state.orgMatrixRows[rowIdx];
+      if (!row) return;
+      if (sem === 1) row.w1[weekIdx] = num;
+      else row.w2[weekIdx] = num;
+
+      // Simpan posisi scroll agar tidak kembali ke Semester 1 saat klik ^ atau v
+      const scroller = document.querySelector('.matrix-scroll');
+      const mainShell = document.querySelector('.main-shell');
+      const prevLeft = scroller ? scroller.scrollLeft : 0;
+      const prevTop = scroller ? scroller.scrollTop : 0;
+      const prevMainTop = mainShell ? mainShell.scrollTop : 0;
+
+      renderOrgWorkspace();
+
+      requestAnimationFrame(() => {
+        const nextScroller = document.querySelector('.matrix-scroll');
+        const nextMainShell = document.querySelector('.main-shell');
+        if (nextScroller) {
+          nextScroller.scrollLeft = prevLeft;
+          nextScroller.scrollTop = prevTop;
+        }
+        if (nextMainShell) {
+          nextMainShell.scrollTop = prevMainTop;
+        }
+      });
+    }
+
+    // Master ekstrakurikuler diambil dari Data Kurikuler (jenis = Ekstrakurikuler)
+    function getEkskulMaster() {
+      return (state.kurikulerItems || []).filter(k => k.jenis === 'Ekstrakurikuler');
+    }
+
+    // Cari master untuk satu baris: cocokkan ID dulu, lalu nama (untuk data lama yang diketik manual)
+    function matchEkskulMaster(ek, master) {
+      if (!ek) return null;
+      const byId = master.find(m => String(m.id) === String(ek.kurikulerId || ''));
+      if (byId) return byId;
+      const nm = String(ek.nama || '').trim().toLowerCase();
+      if (!nm) return null;
+      return master.find(m => String(m.namaKurikuler || '').trim().toLowerCase() === nm) || null;
+    }
+
+    function addOrgEkskulRow() {
+      const master = getEkskulMaster();
+      if (master.length === 0) {
+        toast('Belum ada data Ekstrakurikuler. Tambahkan dulu di menu Data Kurikuler > Ekstrakurikuler.');
+        return;
+      }
+      const used = new Set((state.orgEkskulRows || []).map(r => { const m = matchEkskulMaster(r, master); return m ? String(m.id) : ''; }).filter(Boolean));
+      if (master.every(m => used.has(String(m.id)))) {
+        toast('Semua ekstrakurikuler di Data Kurikuler sudah dipilih untuk rombel ini.');
+        return;
+      }
+      state.orgEkskulRows.push({
+        kurikulerId: '',
+        nama: '',
+        kode: '',
+        pembina: '',
+        jadwal: '',
+        catatan: ''
+      });
+      renderOrgWorkspace();
+    }
+
+    function onSelectOrgEkskul(idx, kurikulerId) {
+      const row = state.orgEkskulRows[idx];
+      if (!row || kurikulerId === '__legacy') return;
+      if (!kurikulerId) {
+        row.kurikulerId = '';
+        row.nama = '';
+        row.kode = '';
+        row.pembina = '';
+        row.jadwal = '';
+        row.catatan = '';
+      } else {
+        const m = getEkskulMaster().find(k => String(k.id) === String(kurikulerId));
+        if (!m) return;
+        row.kurikulerId = m.id;
+        row.nama = m.namaKurikuler || '';
+        row.kode = m.kode || '';
+        row.pembina = m.guruMapel || '';
+        row.jadwal = m.catatan || '';
+        row.catatan = m.catatan || '';
+      }
+      renderOrgWorkspace();
+    }
+
+    function removeOrgEkskulRow(idx) {
+      state.orgEkskulRows.splice(idx, 1);
+      renderOrgWorkspace();
+    }
+
+    function updateOrgEkskulField(idx, field, val) {
+      if (!state.orgEkskulRows[idx]) return;
+      state.orgEkskulRows[idx][field] = val;
+    }
+
+    function renderOrgWorkspace() {
+      const container = document.getElementById('orgWorkspace');
+      if (!container) return;
+
+      const rombels = state.listRombel || [];
+      if (rombels.length === 0) {
+        container.className = 'card';
+        container.innerHTML = `<div style="text-align:center; padding:32px; color:var(--text-muted);">Belum ada data Rombel. Silakan tambahkan rombel terlebih dahulu di menu <strong>Data Rombel</strong>.</div>`;
+        return;
+      }
+
+      const rm = rombels.find(r => r.id === state.orgSelectedKelasId) || rombels[0];
+      state.orgSelectedKelasId = rm.id;
+      const s = (state.dashboard && state.dashboard.settings) || {};
+      const meta = getSLBMetaByTingkat(rm.jenisSekolah, rm.tingkat);
+
+      const m1 = Number(state.orgMingguSem1 || meta.mingguSem1);
+      const m2 = Number(state.orgMingguSem2 || meta.mingguSem2);
+      const totalMg = m1 + m2;
+      const i1 = Number(state.orgIntraSem1 || meta.intraSem1);
+      const i2 = Number(state.orgIntraSem2 || meta.intraSem2);
+
+      const rows = orderRowsKokuLast(state.orgMatrixRows || []);
+      state.orgMatrixRows = rows;
+
+      const colTotalsSem1 = Array(20).fill(0);
+      const colTotalsSem2 = Array(20).fill(0);
+      let grandTotalIntra = 0;
+      let grandTotalKo = 0;
+      let grandTotalSem1 = 0;
+      let grandTotalSem2 = 0;
+
+      rows.forEach(r => {
+        if (r.jenis === 'Kokurikuler') {
+          grandTotalKo += Number(r.jpKoTahun || 0);
+        } else {
+          grandTotalIntra += Number(r.jpIntraTahun || 0);
+        }
+        for (let w = 0; w < m1; w++) {
+          const v = Number((r.w1 && r.w1[w]) || 0);
+          colTotalsSem1[w] += v;
+          grandTotalSem1 += v;
+        }
+        for (let w = 0; w < m2; w++) {
+          const v = Number((r.w2 && r.w2[w]) || 0);
+          colTotalsSem2[w] += v;
+          grandTotalSem2 += v;
+        }
+      });
+
+      const grandTotalAll = grandTotalIntra + grandTotalKo;
+      const avgJpPerMinggu = totalMg > 0 ? Math.round((grandTotalSem1 + grandTotalSem2) / totalMg) : 0;
+
+      const s1Headers = Array.from({ length: 20 }, (_, i) => `<th class="sem1-hdr">M${i + 1}</th>`).join('');
+      const s2Headers = Array.from({ length: 20 }, (_, i) => `<th class="sem2-hdr">M${i + 1}</th>`).join('');
+
+      const fase1Sub = Array.from({ length: 20 }, (_, i) => {
+        if (i >= m1) return `<th class="wk-cell-off">-</th>`;
+        return i < i1 ? `<th class="fase-intra-sub" title="Jadwal 1: Fase Intrakurikuler">INTRA</th>` : `<th class="fase-koku-sub" title="Jadwal 2: Blok Kokurikuler">KOKU</th>`;
+      }).join('');
+      const fase2Sub = Array.from({ length: 20 }, (_, i) => {
+        if (i >= m2) return `<th class="wk-cell-off">-</th>`;
+        return i < i2 ? `<th class="fase-intra-sub" title="Jadwal 1: Fase Intrakurikuler">INTRA</th>` : `<th class="fase-koku-sub" title="Jadwal 2: Blok Kokurikuler">KOKU</th>`;
+      }).join('');
+
+      let mapelCounter = 0;
+      const bodyRowsHtml = rows.map((r, rIdx) => {
+        const isKoku = r.jenis === 'Kokurikuler';
+        const noLabel = isKoku ? 'KO' : (++mapelCounter);
+        const jpIntra = isKoku ? '' : Number(r.jpIntraTahun || 0);
+        const jpKo = Number(r.jpKoTahun || 0) || '';
+        const targetTahun = isKoku ? Number(r.jpKoTahun || 0) : Number(r.jpIntraTahun || 0);
+
+        let sum1 = 0;
+        let sum2 = 0;
+        const cells1 = Array.from({ length: 20 }, (_, w) => {
+          if (w >= m1) return `<td class="wk-cell-off"></td>`;
+          const val = Number((r.w1 && r.w1[w]) || 0);
+          sum1 += val;
+          return `<td class="${isKoku ? '' : 'sem1-col'}"><input type="number" min="0" class="wk-input" value="${val || ''}" onchange="onEditMatrixCell(${rIdx}, 1, ${w}, this.value)"><span class="print-wk-val">${val || ''}</span></td>`;
+        }).join('');
+
+        const cells2 = Array.from({ length: 20 }, (_, w) => {
+          if (w >= m2) return `<td class="wk-cell-off"></td>`;
+          const val = Number((r.w2 && r.w2[w]) || 0);
+          sum2 += val;
+          return `<td class="${isKoku ? '' : 'sem2-col'}"><input type="number" min="0" class="wk-input" value="${val || ''}" onchange="onEditMatrixCell(${rIdx}, 2, ${w}, this.value)"><span class="print-wk-val">${val || ''}</span></td>`;
+        }).join('');
+
+        const totalPlanned = sum1 + sum2;
+        const isMatch = targetTahun === 0 ? true : (totalPlanned === targetTahun);
+        const statusHtml = targetTahun === 0
+          ? `<span style="color:var(--text-muted);">-</span>`
+          : (isMatch ? `<span class="status-ok">OK</span>` : `<span class="status-warn">${totalPlanned}/${targetTahun}</span>`);
+
+        return `
+          <tr class="${isKoku ? 'row-koku' : ''}">
+            <td style="font-weight:700;">${noLabel}</td>
+            <td class="sticky-col" style="font-weight:${isKoku ? '800' : '600'}; min-width:210px;">${esc(r.nama)}</td>
+            <td><span class="kode-pill">${esc(r.kode || '-')}</span></td>
+            <td style="font-weight:700;">${jpIntra !== '' ? jpIntra : ''}</td>
+            <td style="font-weight:700;">${jpKo}</td>
+            <td style="font-weight:800; color:var(--green-dark);">${targetTahun || ''}</td>
+            ${cells1}
+            ${cells2}
+            <td style="font-weight:800; background:#e8f4ec;">${sum1}</td>
+            <td style="font-weight:800; background:#e8f0fe;">${sum2}</td>
+            <td>${statusHtml}</td>
+          </tr>
+        `;
+      }).join('');
+
+      const footerCells1 = Array.from({ length: 20 }, (_, w) =>
+        w >= m1 ? `<td class="wk-cell-off"></td>` : `<td>${colTotalsSem1[w]}</td>`
+      ).join('');
+      const footerCells2 = Array.from({ length: 20 }, (_, w) =>
+        w >= m2 ? `<td class="wk-cell-off"></td>` : `<td>${colTotalsSem2[w]}</td>`
+      ).join('');
+
+      const ekskulMaster = getEkskulMaster();
+      const ekskulUsedIds = new Set((state.orgEkskulRows || [])
+        .map(r => { const m = matchEkskulMaster(r, ekskulMaster); return m ? String(m.id) : ''; })
+        .filter(Boolean));
+      const ekskulEmptyMsg = ekskulMaster.length === 0
+        ? 'Belum ada data Ekstrakurikuler. Tambahkan dulu di menu Data Kurikuler > tab Ekstrakurikuler.'
+        : 'Belum ada ekstrakurikuler pada rombel ini. Klik "+ Tambah Ekstrakurikuler" untuk memilih.';
+      const ekskulHtml = (state.orgEkskulRows || []).length === 0
+        ? `<tr><td colspan="6" style="text-align:center; padding:18px; color:var(--text-muted);">${ekskulEmptyMsg}</td></tr>`
+        : (state.orgEkskulRows || []).map((ek, idx) => {
+            const matched = matchEkskulMaster(ek, ekskulMaster);
+            const selectedId = matched ? String(matched.id) : '';
+            const legacyOpt = (!matched && String(ek.nama || '').trim())
+              ? `<option value="__legacy" selected>${esc(ek.nama)} (belum ada di Data Kurikuler)</option>`
+              : '';
+            const opts = ekskulMaster.map(m => {
+              const isSel = String(m.id) === selectedId;
+              const takenByOther = ekskulUsedIds.has(String(m.id)) && !isSel;
+              return `<option value="${esc(m.id)}" ${isSel ? 'selected' : ''} ${takenByOther ? 'disabled' : ''}>${esc(m.namaKurikuler)}${takenByOther ? ' (sudah dipilih)' : ''}</option>`;
+            }).join('');
+            return `
+            <tr>
+              <td style="font-weight:700; color:var(--text-muted);">${idx + 1}</td>
+              <td>
+                <select class="form-input" style="padding:6px 9px;" onchange="onSelectOrgEkskul(${idx}, this.value)">
+                  <option value="" ${(!selectedId && !legacyOpt) ? 'selected' : ''}>-- Pilih Ekstrakurikuler --</option>
+                  ${legacyOpt}
+                  ${opts}
+                </select>
+              </td>
+              <td><input type="text" class="form-input" style="padding:6px 9px; width:100px; background:#f4f7f5;" value="${esc(ek.kode || '')}" placeholder="Kode" readonly></td>
+              <td><input type="text" class="form-input" style="padding:6px 9px;" value="${esc(ek.pembina || '')}" placeholder="Nama Pembina" oninput="updateOrgEkskulField(${idx}, 'pembina', this.value)"></td>
+              <td><input type="text" class="form-input" style="padding:6px 9px;" value="${esc(ek.jadwal || '')}" placeholder="Hari / Waktu" oninput="updateOrgEkskulField(${idx}, 'jadwal', this.value)"></td>
+              <td class="no-print"><button type="button" class="icon-action del" onclick="removeOrgEkskulRow(${idx})">${svg('trash', 13)}</button></td>
+            </tr>`;
+          }).join('');
+
+      const jpFase1 = colTotalsSem1[0] || 0;
+      const jpFase2 = (m1 > i1) ? (colTotalsSem1[i1] || 0) : jpFase1;
+
+      container.className = '';
+      container.innerHTML = `
+        <div class="print-only-header">
+          <div style="text-align:center; font-weight:800; font-size:15px; margin-bottom:8px;">PENGORGANISASIAN PEMBELAJARAN</div>
+          <table style="width:100%; font-size:11px; border:none;">
+            <tr>
+              <td style="border:none; padding:2px 4px; width:150px;">Satuan Pendidikan</td><td style="border:none; padding:2px 4px;">: <strong>${esc(s.NamaSekolah || '-')}</strong></td>
+              <td style="border:none; padding:2px 4px; width:130px;">Kelas / Fase</td><td style="border:none; padding:2px 4px;">: <strong>${esc(rm.namaKelas)} (${esc(rm.fase || '-')})</strong></td>
+            </tr>
+            <tr>
+              <td style="border:none; padding:2px 4px;">Nama Guru / Wali</td><td style="border:none; padding:2px 4px;">: ${esc(rm.waliKelas || s.NamaGuru || '-')}</td>
+              <td style="border:none; padding:2px 4px;">Tahun Ajaran</td><td style="border:none; padding:2px 4px;">: ${esc(state.orgSelectedTA || rm.tahunAjaran || '-')}</td>
+            </tr>
+            <tr>
+              <td style="border:none; padding:2px 4px;">NIP</td><td style="border:none; padding:2px 4px;">: ${esc(s.NIP || '-')}</td>
+              <td style="border:none; padding:2px 4px;">Minggu Efektif</td><td style="border:none; padding:2px 4px;">: Sem 1: ${m1} Mg • Sem 2: ${m2} Mg (Total ${totalMg} Mg • ${meta.menitPerJP} Menit/JP)</td>
+            </tr>
+          </table>
+        </div>
+
+        <div class="card no-print" style="margin-bottom:18px;">
+          <div class="form-grid" style="grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); align-items:end;">
+            <div class="form-group">
+              <label class="form-label">Rombel / Kelas</label>
+              <select class="form-input" onchange="onChangeOrgRombel(this.value)">
+                ${rombels.map(r => `<option value="${esc(r.id)}" ${r.id === rm.id ? 'selected' : ''}>${esc(r.namaKelas)} (${esc(r.fase || '-')} • ${esc(r.jenisSekolah || '')})</option>`).join('')}
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Tahun Ajaran</label>
+              <input type="text" class="form-input" value="${esc(state.orgSelectedTA || rm.tahunAjaran || '')}" onchange="state.orgSelectedTA=this.value">
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Minggu Efektif Sem 1</label>
+              <input type="number" min="1" max="20" class="form-input" value="${m1}" onchange="onUpdateOrgWeeks('orgMingguSem1', this.value)">
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Minggu Efektif Sem 2</label>
+              <input type="number" min="1" max="20" class="form-input" value="${m2}" onchange="onUpdateOrgWeeks('orgMingguSem2', this.value)">
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Minggu Intra Sem 1 (Jadwal 1)</label>
+              <input type="number" min="1" max="${m1}" class="form-input" value="${i1}" onchange="onUpdateOrgWeeks('orgIntraSem1', this.value)">
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Minggu Intra Sem 2 (Jadwal 1)</label>
+              <input type="number" min="1" max="${m2}" class="form-input" value="${i2}" onchange="onUpdateOrgWeeks('orgIntraSem2', this.value)">
+            </div>
+          </div>
+
+          <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border-light); display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+            <div style="font-size:12px; color:var(--text-muted);">
+              Jenjang: <strong style="color:#182420;">${esc(meta.jenjangSLB)}</strong> (${meta.menitPerJP} menit/JP) • Tingkat: <strong style="color:#182420;">${esc(rm.tingkat || '-')}</strong> (${esc(rm.fase || '-')})
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-white btn-sm" onclick="syncMatrixWithKurikuler()">↻ Sinkron Mapel Kurikuler</button>
+              <button type="button" class="btn btn-white btn-sm" onclick="autoDistributeJP(false)"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg> Ratakan Otomatis (Min 2 JP)</button>
+              <button type="button" class="btn btn-green btn-sm" onclick="applySLBPattern()">Terapkan Pola SLB</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="org-kpi-grid no-print">
+          <div class="org-kpi-card">
+            <span>Minggu Efektif / Tahun</span>
+            <strong>${totalMg} Minggu</strong>
+            <small>Sem 1: ${m1} Mg • Sem 2: ${m2} Mg (${meta.menitPerJP} mnt/JP)</small>
+          </div>
+          <div class="org-kpi-card">
+            <span>Alokasi Tahunan (Intra + Koku)</span>
+            <strong>${grandTotalAll} JP</strong>
+            <small>Intra: ${grandTotalIntra} JP • Koku: ${grandTotalKo} JP</small>
+          </div>
+          <div class="org-kpi-card">
+            <span>Jadwal Pola 1 (Fase Intra)</span>
+            <strong>${jpFase1} JP / Mg</strong>
+            <small>S1M1–S1M${i1} & S2M1–S2M${i2}</small>
+          </div>
+          <div class="org-kpi-card">
+            <span>Jadwal Pola 2 (Blok Koku)</span>
+            <strong>${jpFase2} JP / Mg</strong>
+            <small>${m1 > i1 ? `S1M${i1 + 1}–S1M${m1} & S2M${i2 + 1}–S2M${m2}` : `Rata-rata ± ${avgJpPerMinggu} JP/Mg`}</small>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:20px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:8px;" class="no-print">
+            <h2 style="margin-bottom:0;">${svg('layers', 16)} Matriks Sebaran JP Mingguan (S1M1–S1M20 & S2M1–S2M20)</h2>
+            <div style="display:flex; gap:10px; font-size:11px; font-weight:700;">
+              <span style="background:#d9ede0; color:#245733; padding:3px 9px; border-radius:6px;">■ Semester 1 (S1M1–S1M20)</span>
+              <span style="background:#dbeafe; color:#1e40af; padding:3px 9px; border-radius:6px;">■ Semester 2 (S2M1–S2M20)</span>
+            </div>
+          </div>
+          <div class="matrix-scroll">
+            <table class="matrix-table">
+              <thead>
+                <tr>
+                  <th rowspan="3">NO</th>
+                  <th rowspan="3" class="sticky-col">MATA PELAJARAN / MUATAN</th>
+                  <th rowspan="3">KODE</th>
+                  <th rowspan="3">JP INTRA<br>/ THN</th>
+                  <th rowspan="3">JP KO<br>/ THN</th>
+                  <th rowspan="3">TOTAL JP<br>/ THN</th>
+                  <th colspan="20" class="sem1-hdr">SEMESTER 1 (${m1} MINGGU EFEKTIF)</th>
+                  <th colspan="20" class="sem2-hdr">SEMESTER 2 (${m2} MINGGU EFEKTIF)</th>
+                  <th rowspan="3" class="sem1-hdr">JML JP<br>SEM 1</th>
+                  <th rowspan="3" class="sem2-hdr">JML JP<br>SEM 2</th>
+                  <th rowspan="3">STATUS</th>
+                </tr>
+                <tr>
+                  ${s1Headers}
+                  ${s2Headers}
+                </tr>
+                <tr>
+                  ${fase1Sub}
+                  ${fase2Sub}
+                </tr>
+              </thead>
+              <tbody>
+                ${bodyRowsHtml || `<tr><td colspan="49" style="padding:20px; color:var(--text-muted);">Belum ada mata pelajaran untuk fase/tingkat rombel ini di Data Kurikuler.</td></tr>`}
+              </tbody>
+              <tfoot>
+                <tr class="row-total">
+                  <td colspan="3" class="sticky-col" style="text-align:right; font-weight:800;">Jumlah JP / Minggu</td>
+                  <td>${grandTotalIntra}</td>
+                  <td>${grandTotalKo}</td>
+                  <td>${grandTotalAll}</td>
+                  ${footerCells1}
+                  ${footerCells2}
+                  <td>${grandTotalSem1}</td>
+                  <td>${grandTotalSem2}</td>
+                  <td><span class="status-ok">OK</span></td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:10px;">
+            <h2 style="margin-bottom:0;">${svg('award', 16)} Program Ekstrakurikuler Rombel</h2>
+            <button type="button" class="btn btn-white btn-sm no-print" onclick="addOrgEkskulRow()">+ Tambah Ekstrakurikuler</button>
+          </div>
+          <div class="table-responsive">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width:45px;">NO</th>
+                  <th>NAMA EKSTRAKURIKULER</th>
+                  <th style="width:120px;">KODE</th>
+                  <th>PEMBINA</th>
+                  <th>JADWAL / KETERANGAN</th>
+                  <th class="no-print" style="width:50px;">AKSI</th>
+                </tr>
+              </thead>
+              <tbody>${ekskulHtml}</tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="print-only-signatures">
+          <div>
+            <div>Mengetahui,</div>
+            <div>Kepala Sekolah</div>
+            <div style="height:55px;"></div>
+            <div><strong><u>${esc(s.NamaKepsek || '....................................')}</u></strong></div>
+            <div>NIP. ${esc(s.NIPKepsek || '-')}</div>
+          </div>
+          <div>
+            <div>${esc(s.Kabupaten || '....................')}, .......................... 20....</div>
+            <div>Guru Kelas / ${esc(rpSebutan_())} ${esc(rm.namaKelas)}</div>
+            <div style="height:55px;"></div>
+            <div><strong><u>${esc(rm.waliKelas || s.NamaGuru || '....................................')}</u></strong></div>
+            <div>NIP. ${esc(s.NIP || '-')}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function savePengorganisasianForm() {
+      if (!state.orgSelectedKelasId) {
+        toast('Pilih rombel terlebih dahulu.');
+        return;
+      }
+      const rm = (state.listRombel || []).find(r => r.id === state.orgSelectedKelasId);
+      const s = (state.dashboard && state.dashboard.settings) || {};
+      const resolvedTA = String(
+        state.orgSelectedTA ||
+        (rm && rm.tahunAjaran) ||
+        s.TahunAjaranAktif ||
+        ''
+      ).trim();
+
+      if (!resolvedTA) {
+        toast('Tahun ajaran belum tersedia. Silakan atur di Pengaturan Tahun Ajaran.');
+        return;
+      }
+      state.orgSelectedTA = resolvedTA;
+
+      const btn = document.getElementById('btnSaveOrg');
+      const orig = btn ? btn.innerHTML : '';
+      if (btn) { btn.innerHTML = 'Menyimpan...'; btn.disabled = true; }
+
+      const payload = {
+        kelasId: state.orgSelectedKelasId,
+        tahunAjaran: resolvedTA,
+        mingguSem1: state.orgMingguSem1,
+        mingguSem2: state.orgMingguSem2,
+        intraSem1: state.orgIntraSem1,
+        intraSem2: state.orgIntraSem2,
+        matrixRows: state.orgMatrixRows,
+        ekskulRows: (state.orgEkskulRows || []).filter(r => String(r.nama || '').trim() !== ''),
+        catatan: state.orgCatatan
+      };
+
+      google.script.run
+        .withSuccessHandler(res => {
+          if (res && Array.isArray(res.savedList)) {
+            state.orgSavedList = res.savedList;
+          } else {
+            // fallback: simpan lokal agar tidak ter-reset
+            const list = (state.orgSavedList || []).filter(x => !(x.kelasId === payload.kelasId && x.tahunAjaran === payload.tahunAjaran));
+            list.push({
+              id: (res && res.id) || '', kelasId: payload.kelasId, tahunAjaran: payload.tahunAjaran,
+              mingguSem1: payload.mingguSem1, mingguSem2: payload.mingguSem2,
+              intraSem1: payload.intraSem1, intraSem2: payload.intraSem2,
+              matrixRows: JSON.parse(JSON.stringify(payload.matrixRows || [])),
+              ekskulRows: JSON.parse(JSON.stringify(payload.ekskulRows || [])),
+              catatan: payload.catatan || '', updatedAt: new Date().toISOString()
+            });
+            state.orgSavedList = list;
+          }
+          toast('Pengorganisasian pembelajaran berhasil disimpan.');
+          if (btn) { btn.innerHTML = orig; btn.disabled = false; }
+        })
+        .withFailureHandler(err => {
+          toast('Gagal: ' + err.message);
+          if (btn) { btn.innerHTML = orig; btn.disabled = false; }
+        })
+        .savePengorganisasian(payload);
+    }
+</script>

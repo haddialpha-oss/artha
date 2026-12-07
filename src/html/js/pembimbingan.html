@@ -1,0 +1,1301 @@
+<script>
+    /* ================= PEMBIMBINGAN ================= */
+    const PMB_CFG = {
+      'prestasi-murid': {
+        jenis: 'prestasi', title: 'Prestasi Murid', icon: 'award', addLabel: 'Tambah Prestasi',
+        sub: 'Catat prestasi akademik, non-akademik, dan penghargaan murid.',
+        groupKey: 'tingkat', groupLabel: 'Tingkat',
+        cols: ['tanggal', 'murid', 'bidang', 'namaKegiatan', 'tingkat', 'peringkat', 'penyelenggara'],
+        fields: [
+          { k: 'bidang', l: 'Bidang', t: 'select', o: ['Akademik', 'Seni', 'Olahraga', 'Keterampilan', 'Keagamaan', 'Lainnya'] },
+          { k: 'tingkat', l: 'Tingkat', t: 'select', o: ['Sekolah', 'Kecamatan', 'Kabupaten/Kota', 'Provinsi', 'Nasional', 'Internasional'] },
+          { k: 'namaKegiatan', l: 'Nama Kegiatan / Lomba', t: 'text', full: 1, req: 1 },
+          { k: 'peringkat', l: 'Peringkat / Capaian', t: 'text', ph: 'Juara 1 / Peserta / Medali Emas' },
+          { k: 'penyelenggara', l: 'Penyelenggara', t: 'text' },
+          { k: 'keterangan', l: 'Keterangan', t: 'textarea', full: 1 }
+        ]
+      },
+      'bimbingan-murid': {
+        jenis: 'bimbingan', title: 'Bimbingan Murid', icon: 'user', addLabel: 'Tambah Bimbingan',
+        sub: 'Catatan bimbingan individual: permasalahan, tindakan, dan hasil tindak lanjut.',
+        groupKey: 'status', groupLabel: 'Status',
+        cols: ['tanggal', 'murid', 'kategori', 'permasalahan', 'tindakanBimbingan', 'hasilTindakLanjut', 'status'],
+        fields: [
+          { k: 'kategori', l: 'Kategori', t: 'select', o: ['Akademik', 'Perilaku', 'Sosial-Emosional', 'Kehadiran', 'Kesehatan', 'Lainnya'] },
+          { k: 'status', l: 'Status', t: 'select', o: ['Berjalan', 'Dipantau', 'Selesai'] },
+          { k: 'permasalahan', l: 'Permasalahan', t: 'textarea', full: 1, req: 1 },
+          { k: 'tindakanBimbingan', l: 'Tindakan Bimbingan', t: 'textarea', full: 1 },
+          { k: 'hasilTindakLanjut', l: 'Hasil / Tindak Lanjut', t: 'textarea', full: 1 }
+        ]
+      },
+      'panggilan-orangtua': {
+        jenis: 'panggilan', title: 'Panggilan Orangtua', icon: 'users', addLabel: 'Tambah Panggilan',
+        sub: 'Catat pemanggilan orang tua/wali, kehadiran, hasil pertemuan, dan tindak lanjut.',
+        groupKey: 'kehadiran', groupLabel: 'Kehadiran',
+        cols: ['tanggal', 'murid', 'alasan', 'yangHadir', 'kehadiran', 'hasilPertemuan', 'tindakLanjut'],
+        fields: [
+          { k: 'waktu', l: 'Waktu', t: 'time' },
+          { k: 'kehadiran', l: 'Kehadiran', t: 'select', o: ['Dijadwalkan', 'Hadir', 'Tidak Hadir'] },
+          { k: 'alasan', l: 'Alasan Pemanggilan', t: 'textarea', full: 1, req: 1 },
+          { k: 'yangHadir', l: 'Yang Hadir', t: 'text', full: 1, ph: 'Ayah / Ibu / Wali (nama)' },
+          { k: 'hasilPertemuan', l: 'Hasil Pertemuan', t: 'textarea', full: 1 },
+          { k: 'tindakLanjut', l: 'Tindak Lanjut', t: 'textarea', full: 1 }
+        ]
+      },
+      'home-visit': {
+        jenis: 'homevisit', title: 'Home Visit', icon: 'map', addLabel: 'Tambah Home Visit',
+        sub: 'Catat kunjungan rumah murid: tujuan, temuan, tindakan, dan tindak lanjut.',
+        groupKey: '', groupLabel: '',
+        cols: ['tanggal', 'murid', 'alamat', 'tujuan', 'temuan', 'tindakan', 'tindakLanjut'],
+        fields: [
+          { k: 'alamat', l: 'Alamat yang Dikunjungi', t: 'text', full: 1 },
+          { k: 'pendamping', l: 'Pendamping', t: 'text', full: 1, ph: 'Misal: Kepala sekolah / Guru BK / Kepala dusun' },
+          { k: 'tujuan', l: 'Tujuan Kunjungan', t: 'textarea', full: 1, req: 1 },
+          { k: 'temuan', l: 'Temuan di Lapangan', t: 'textarea', full: 1 },
+          { k: 'tindakan', l: 'Tindakan', t: 'textarea', full: 1 },
+          { k: 'tindakLanjut', l: 'Tindak Lanjut', t: 'textarea', full: 1 }
+        ]
+      }
+    };
+    const PMB_COL_LABEL = {
+      tanggal: 'Tanggal', murid: 'Murid', bidang: 'Bidang', namaKegiatan: 'Kegiatan / Lomba', tingkat: 'Tingkat',
+      peringkat: 'Peringkat', penyelenggara: 'Penyelenggara', kategori: 'Kategori', permasalahan: 'Permasalahan',
+      tindakanBimbingan: 'Tindakan Bimbingan', hasilTindakLanjut: 'Hasil / Tindak Lanjut', status: 'Status',
+      alasan: 'Alasan', yangHadir: 'Yang Hadir', kehadiran: 'Kehadiran', hasilPertemuan: 'Hasil Pertemuan',
+      tindakLanjut: 'Tindak Lanjut', alamat: 'Alamat', tujuan: 'Tujuan', temuan: 'Temuan', tindakan: 'Tindakan'
+    };
+
+    if (!window.pmbState) {
+      window.pmbState = { menu: '', kelasId: '', muridFilter: '', q: '', rombelList: [], muridList: [], list: [], editId: '', _req: 0 };
+    }
+
+    function pmbCfg_() { return PMB_CFG[window.pmbState.menu]; }
+    function pmbRombel_() {
+      const ps = window.pmbState;
+      return (ps.rombelList || []).find(r => String(r.id) === String(ps.kelasId)) || (ps.rombelList || [])[0] || null;
+    }
+    function pmbMuridAktif_() {
+      const rm = pmbRombel_();
+      if (!rm) return [];
+      return (window.pmbState.muridList || []).filter(m => String(m.kelasId) === String(rm.id) && (m.statusMurid || 'Aktif') === 'Aktif');
+    }
+    function pmbMuridNama_(id) {
+      const m = (window.pmbState.muridList || []).find(x => String(x.id) === String(id));
+      return m ? m.namaPesertaDidik : '(murid dihapus)';
+    }
+
+    function renderPembimbingan(menuId) {
+      const ps = window.pmbState;
+      if (ps.menu !== menuId) { ps.menu = menuId; ps.muridFilter = ''; ps.q = ''; }
+      document.getElementById('main').innerHTML = '<div class="loading">Memuat ' + esc(pmbCfg_().title) + '...</div>';
+      fetchPembimbingan_(ps.kelasId);
+    }
+
+    function fetchPembimbingan_(kelasId) {
+      const ps = window.pmbState;
+      const req = ++ps._req;
+      const menuId = ps.menu;
+      google.script.run
+        .withSuccessHandler(res => {
+          if (req !== ps._req || state.currentMenu !== menuId) return;
+          ps.rombelList = (res && res.rombelList) || [];
+          ps.muridList = (res && res.muridList) || [];
+          ps.kelasId = String((res && res.kelasId) || '');
+          ps.list = (res && res.list) || [];
+          renderPmbView_();
+        })
+        .withFailureHandler(err => {
+          if (req !== ps._req || state.currentMenu !== menuId) return;
+          document.getElementById('main').innerHTML =
+            `<div class="card" style="padding:24px;color:#b91c1c;">Gagal memuat data: ${esc((err && err.message) || err)}</div>`;
+        })
+        .getPembimbinganData(pmbCfg_().jenis, kelasId || '');
+    }
+
+    function onPmbFilter(kind, value) {
+      const ps = window.pmbState;
+      if (kind === 'kelas') {
+        ps.kelasId = value; ps.muridFilter = ''; ps.q = '';
+        document.getElementById('main').innerHTML = '<div class="loading">Memuat...</div>';
+        fetchPembimbingan_(value);
+        return;
+      }
+      if (kind === 'murid') ps.muridFilter = value;
+      if (kind === 'q') {
+        ps.q = value;
+        renderPmbTable_();
+        return;
+      }
+      renderPmbView_();
+    }
+
+    function pmbFiltered_() {
+      const ps = window.pmbState;
+      const cfg = pmbCfg_();
+      const q = normStr_(ps.q);
+      return (ps.list || []).filter(r => {
+        if (ps.muridFilter && String(r.muridId) !== String(ps.muridFilter)) return false;
+        if (!q) return true;
+        const hay = [pmbMuridNama_(r.muridId)].concat(cfg.cols.map(c => r[c] || '')).join(' ');
+        return normStr_(hay).indexOf(q) !== -1;
+      });
+    }
+
+    function renderPmbView_() {
+      const menuId = window.pmbState.menu;
+      if (state.currentMenu !== menuId) return;
+      const ps = window.pmbState;
+      const cfg = pmbCfg_();
+      const rm = pmbRombel_();
+      const s = (state.dashboard && state.dashboard.settings) || {};
+
+      if (!rm) {
+        document.getElementById('main').innerHTML = `
+          <div class="page-header"><div class="page-title"><h1>${esc(cfg.title)}</h1><div class="page-subtitle">${esc(cfg.sub)}</div></div></div>
+          <div class="card placeholder"><p style="font-size:13px;">Belum ada rombel. Tambahkan rombel dan murid terlebih dahulu di menu Data Rombel dan Data &amp; Foto Murid.</p></div>`;
+        return;
+      }
+
+      const rombelOpts = (ps.rombelList || []).map(r =>
+        `<option value="${esc(r.id)}" ${String(r.id) === String(rm.id) ? 'selected' : ''}>${esc(r.namaKelas)} • ${esc(r.tahunAjaran)} (${esc(r.semester)})</option>`).join('');
+      const muridOpts = `<option value="">Semua murid</option>` + pmbMuridAktif_().map(m =>
+        `<option value="${esc(m.id)}" ${String(m.id) === String(ps.muridFilter) ? 'selected' : ''}>${esc(m.namaPesertaDidik)}</option>`).join('');
+
+      document.getElementById('main').innerHTML = `
+        <div class="page-header no-print">
+          <div class="page-title">
+            <h1>${esc(cfg.title)}</h1>
+            <div class="page-subtitle">${esc(cfg.sub)}</div>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-white" type="button" onclick="window.print()">${svg('printer', 15)} Cetak / PDF</button>
+            <button class="btn btn-slate" type="button" onclick="openPmbModal()">${svg('plus', 15)} ${esc(cfg.addLabel)}</button>
+          </div>
+        </div>
+
+        <div class="card no-print" style="margin-bottom:16px;">
+          <div class="form-grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); align-items:end;">
+            <div class="form-group">
+              <label class="form-label">Rombel / Kelas</label>
+              <select class="form-input" onchange="onPmbFilter('kelas', this.value)">${rombelOpts}</select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Murid</label>
+              <select class="form-input" onchange="onPmbFilter('murid', this.value)">${muridOpts}</select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Cari</label>
+              <input type="text" class="form-input" placeholder="Ketik kata kunci..." value="${esc(ps.q)}" oninput="onPmbFilter('q', this.value)">
+            </div>
+          </div>
+          <div id="pmbChips" class="jr-chips" style="margin-top:12px;"></div>
+        </div>
+
+        <div class="pmb-print-head">
+          <div class="pmb-print-title">${esc(cfg.title.toUpperCase())}</div>
+          <div class="pmb-print-sub">${esc(s.NamaSekolah || '-')} • Kelas ${esc(rm.namaKelas)} • TA ${esc(rm.tahunAjaran || '-')} (${esc(rm.semester || '-')})</div>
+        </div>
+
+        <div class="card pmb-card">
+          <div class="table-responsive"><div id="pmbTableHost"></div></div>
+        </div>
+
+        <div class="print-only-signatures">
+          <div>
+            <div>Mengetahui,</div><div>Kepala Sekolah</div><div style="height:55px;"></div>
+            <div><strong><u>${esc(s.NamaKepsek || '....................................')}</u></strong></div>
+            <div>NIP. ${esc(s.NIPKepsek || '-')}</div>
+          </div>
+          <div>
+            <div>${esc(s.Kabupaten || '....................')}, .......................... 20....</div>
+            <div>Guru Kelas / ${esc(rpSebutan_())} ${esc(rm.namaKelas)}</div><div style="height:55px;"></div>
+            <div><strong><u>${esc(rm.waliKelas || s.NamaGuru || '....................................')}</u></strong></div>
+            <div>NIP. ${esc(s.NIP || '-')}</div>
+          </div>
+        </div>
+        <div id="pmbModalHost"></div>
+      `;
+      renderPmbTable_();
+    }
+
+    function renderPmbTable_() {
+      const host = document.getElementById('pmbTableHost');
+      if (!host) return;
+      const ps = window.pmbState;
+      const cfg = pmbCfg_();
+      const rows = pmbFiltered_();
+
+      // ringkasan
+      const chips = [`<span class="jr-chip jr-chip-h">Total <b>${rows.length}</b></span>`];
+      const uniq = {}; rows.forEach(r => { uniq[r.muridId] = 1; });
+      chips.push(`<span class="jr-chip jr-chip-i">Murid terlibat <b>${Object.keys(uniq).length}</b></span>`);
+      if (cfg.groupKey) {
+        const g = {};
+        rows.forEach(r => { const v = r[cfg.groupKey] || '-'; g[v] = (g[v] || 0) + 1; });
+        Object.keys(g).forEach(k => chips.push(`<span class="jr-chip jr-chip-s">${esc(k)} <b>${g[k]}</b></span>`));
+      }
+      const chipHost = document.getElementById('pmbChips');
+      if (chipHost) chipHost.innerHTML = chips.join('');
+
+      if (!rows.length) {
+        host.innerHTML = `<div class="jr-empty">Belum ada catatan.<br>Klik <strong>${esc(cfg.addLabel)}</strong> untuk menambahkan.</div>`;
+        return;
+      }
+      const head = cfg.cols.map(c => `<th>${esc(PMB_COL_LABEL[c] || c)}</th>`).join('');
+      const body = rows.map((r, i) => `
+        <tr>
+          <td class="pmb-no">${i + 1}</td>
+          ${cfg.cols.map(c => {
+            if (c === 'tanggal') return `<td class="jr-tgl">${esc(jrnTanggalPendek_(r.tanggal))}${r.waktu ? '<br><span style="font-weight:600;color:var(--text-muted);font-size:11px;">' + esc(r.waktu) + '</span>' : ''}</td>`;
+            if (c === 'murid') return `<td style="font-weight:700;">${esc(pmbMuridNama_(r.muridId))}</td>`;
+            return `<td style="white-space:pre-wrap;">${esc(r[c] || '-')}</td>`;
+          }).join('')}
+          <td class="no-print" style="white-space:nowrap;">
+            <button type="button" class="btn btn-white btn-sm" onclick="openPmbModal('${esc(r.id)}')">${svg('edit', 12)} Ubah</button>
+            <button type="button" class="btn btn-danger btn-sm" onclick="pmbHapus('${esc(r.id)}')">${svg('trash', 12)} Hapus</button>
+          </td>
+        </tr>`).join('');
+      host.innerHTML = `
+        <table class="pmb-table">
+          <thead><tr><th style="width:36px;">NO</th>${head}<th class="no-print">AKSI</th></tr></thead>
+          <tbody>${body}</tbody>
+        </table>`;
+    }
+
+    function openPmbModal(id) {
+      const ps = window.pmbState;
+      const cfg = pmbCfg_();
+      const rm = pmbRombel_();
+      const murid = pmbMuridAktif_();
+      if (!murid.length) { toast('Belum ada murid aktif di rombel ini.'); return; }
+      const rec = id ? (ps.list || []).find(x => String(x.id) === String(id)) : null;
+      ps.editId = rec ? rec.id : '';
+      const val = k => (rec && rec[k] !== undefined ? rec[k] : '');
+      const muridSel = rec ? rec.muridId : (ps.muridFilter || '');
+      const tgl = rec ? rec.tanggal : todayStrClient();
+
+      const fieldHtml = cfg.fields.map(f => {
+        const v = val(f.k);
+        let input;
+        if (f.t === 'select') {
+          const defv = v || (f.o[0] || '');
+          input = `<select class="form-input" id="pmbF_${f.k}">${f.o.map(o => `<option value="${esc(o)}" ${o === defv ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+        } else if (f.t === 'textarea') {
+          input = `<textarea class="form-input jr-area" id="pmbF_${f.k}" ${f.req ? 'required' : ''}>${esc(v)}</textarea>`;
+        } else {
+          input = `<input type="${f.t}" class="form-input" id="pmbF_${f.k}" value="${esc(v)}" placeholder="${esc(f.ph || '')}" ${f.req ? 'required' : ''}>`;
+        }
+        return `<div class="form-group" ${f.full ? 'style="grid-column:1 / -1;"' : ''}><label class="form-label">${esc(f.l)}${f.req ? ' *' : ''}</label>${input}</div>`;
+      }).join('');
+
+      document.getElementById('pmbModalHost').innerHTML = `
+        <div class="modal-backdrop show" id="pmbModal">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h3>${rec ? 'Ubah' : 'Tambah'} — ${esc(cfg.title)}</h3>
+              <button class="modal-close" type="button" onclick="closePmbModal()"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
+            </div>
+            <form onsubmit="pmbSimpan(event)">
+              <div class="modal-body">
+                <div class="form-grid">
+                  <div class="form-group" style="grid-column:1 / -1;">
+                    <label class="form-label">Murid *</label>
+                    <select class="form-input" id="pmbF_muridId" required>
+                      <option value="">- Pilih murid -</option>
+                      ${murid.map(m => `<option value="${esc(m.id)}" ${String(m.id) === String(muridSel) ? 'selected' : ''}>${esc(m.namaPesertaDidik)}</option>`).join('')}
+                    </select>
+                  </div>
+                  <div class="form-group"><label class="form-label">Tanggal *</label><input type="date" class="form-input" id="pmbF_tanggal" value="${esc(tgl)}" required></div>
+                  ${fieldHtml}
+                </div>
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-white" onclick="closePmbModal()">Batal</button>
+                <button type="submit" class="btn btn-slate">Simpan</button>
+              </div>
+            </form>
+          </div>
+        </div>`;
+    }
+
+    function closePmbModal() {
+      const h = document.getElementById('pmbModalHost');
+      if (h) h.innerHTML = '';
+    }
+
+    function pmbSimpan(e) {
+      e.preventDefault();
+      const ps = window.pmbState;
+      const cfg = pmbCfg_();
+      const rm = pmbRombel_();
+      const payload = {
+        id: ps.editId || '',
+        kelasId: rm.id, tahunAjaran: rm.tahunAjaran || '', semester: rm.semester || '',
+        muridId: document.getElementById('pmbF_muridId').value,
+        tanggal: document.getElementById('pmbF_tanggal').value
+      };
+      cfg.fields.forEach(f => { payload[f.k] = document.getElementById('pmbF_' + f.k).value; });
+
+      const btn = e.target.querySelector('button[type="submit"]');
+      const orig = btn.innerHTML; btn.innerHTML = 'Menyimpan...'; btn.disabled = true;
+      const menuId = ps.menu;
+      google.script.run
+        .withSuccessHandler(res => {
+          if (res && Array.isArray(res.list)) ps.list = res.list;
+          toast('Data berhasil disimpan.');
+          closePmbModal();
+          if (state.currentMenu === menuId) renderPmbView_();
+        })
+        .withFailureHandler(err => {
+          toast('Gagal: ' + ((err && err.message) || err));
+          btn.innerHTML = orig; btn.disabled = false;
+        })
+        .savePembimbinganRecord(cfg.jenis, payload);
+    }
+
+    async function pmbHapus(id) {
+      const ps = window.pmbState;
+      const cfg = pmbCfg_();
+      if (!await angulaConfirm('Hapus catatan ini secara permanen?', 'Hapus Catatan')) return;
+      const menuId = ps.menu;
+      google.script.run
+        .withSuccessHandler(res => {
+          if (res && Array.isArray(res.list)) ps.list = res.list;
+          toast('Catatan dihapus.');
+          if (state.currentMenu === menuId) renderPmbView_();
+        })
+        .withFailureHandler(err => toast('Gagal: ' + ((err && err.message) || err)))
+        .deletePembimbinganRecord(cfg.jenis, ps.kelasId, id);
+    }
+
+    /* ---------- Mutasi (memakai RiwayatMurid & modal mutasi di Data Murid) ---------- */
+    if (!window.mtsState) window.mtsState = { kelasId: '', jenis: '', murid: '', q: '' };
+
+    function renderMutasi() {
+      document.getElementById('main').innerHTML = '<div class="loading">Memuat data mutasi...</div>';
+      google.script.run
+        .withSuccessHandler(res => {
+          if (state.currentMenu !== 'mutasi') return;
+          state.muridList = (res && res.muridList) || [];
+          state.riwayatList = (res && res.riwayatList) || [];
+          if (res && res.rombelList) state.listRombel = res.rombelList;
+          renderMutasiView_();
+        })
+        .withFailureHandler(err => {
+          document.getElementById('main').innerHTML = `<div class="card" style="padding:24px;color:#b91c1c;">Gagal memuat data mutasi: ${esc((err && err.message) || err)}</div>`;
+        })
+        .getMuridData();
+    }
+
+    function onMtsFilter(kind, value) {
+      window.mtsState[kind] = value;
+      if (kind === 'q') { renderMutasiTable_(); return; }
+      renderMutasiView_();
+    }
+
+    function mtsRows_() {
+      const f = window.mtsState;
+      const q = normStr_(f.q);
+      const muridMap = {};
+      (state.muridList || []).forEach(m => { muridMap[m.id] = m; });
+      return (state.riwayatList || []).map(r => ({ r: r, m: muridMap[r.muridId] || null }))
+        .filter(x => {
+          if (f.kelasId && String(x.r.kelasId) !== String(f.kelasId)) return false;
+          if (f.jenis && x.r.jenisPeristiwa !== f.jenis) return false;
+          if (f.murid && String(x.r.muridId) !== String(f.murid)) return false;
+          if (!q) return true;
+          return normStr_([x.m ? x.m.namaPesertaDidik : '', x.r.jenisPeristiwa, x.r.namaKelas, x.r.catatan, x.r.status].join(' ')).indexOf(q) !== -1;
+        })
+        .sort((a, b) => (b.r.tanggalMulai || '').localeCompare(a.r.tanggalMulai || ''));
+    }
+
+    function renderMutasiView_() {
+      if (state.currentMenu !== 'mutasi') return;
+      const f = window.mtsState;
+      const s = (state.dashboard && state.dashboard.settings) || {};
+      const rombels = state.listRombel || [];
+      const jenisList = [];
+      (state.riwayatList || []).forEach(r => { if (r.jenisPeristiwa && jenisList.indexOf(r.jenisPeristiwa) === -1) jenisList.push(r.jenisPeristiwa); });
+      const muridPool = (state.muridList || []).filter(m => !f.kelasId || String(m.kelasId) === String(f.kelasId));
+
+      document.getElementById('main').innerHTML = `
+        <div class="page-header no-print">
+          <div class="page-title">
+            <h1>Mutasi Murid</h1>
+            <div class="page-subtitle">Riwayat kenaikan rombel, pindah rombel, mutasi keluar, dan kelulusan murid.</div>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-white" type="button" onclick="window.print()">${svg('printer', 15)} Cetak / PDF</button>
+          </div>
+        </div>
+
+        <div class="card no-print" style="margin-bottom:16px;">
+          <div class="form-grid" style="grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); align-items:end;">
+            <div class="form-group">
+              <label class="form-label">Rombel</label>
+              <select class="form-input" onchange="onMtsFilter('kelasId', this.value)">
+                <option value="">Semua rombel</option>
+                ${rombels.map(r => `<option value="${esc(r.id)}" ${String(r.id) === String(f.kelasId) ? 'selected' : ''}>${esc(r.namaKelas)} • ${esc(r.tahunAjaran)} (${esc(r.semester)})</option>`).join('')}
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Jenis Peristiwa</label>
+              <select class="form-input" onchange="onMtsFilter('jenis', this.value)">
+                <option value="">Semua jenis</option>
+                ${jenisList.map(j => `<option value="${esc(j)}" ${j === f.jenis ? 'selected' : ''}>${esc(j)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Cari</label>
+              <input type="text" class="form-input" placeholder="Nama murid / catatan..." value="${esc(f.q)}" oninput="onMtsFilter('q', this.value)">
+            </div>
+          </div>
+          <div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border-light); display:flex; gap:10px; align-items:end; flex-wrap:wrap;">
+            <div class="form-group" style="min-width:240px; flex:1; max-width:380px;">
+              <label class="form-label">Catat mutasi baru untuk murid</label>
+              <select class="form-input" id="mtsPilihMurid">
+                <option value="">- Pilih murid -</option>
+                ${muridPool.map(m => `<option value="${esc(m.id)}">${esc(m.namaPesertaDidik)} (${esc(m.namaKelas || '-')} • ${esc(m.statusMurid || 'Aktif')})</option>`).join('')}
+              </select>
+            </div>
+            <button type="button" class="btn btn-slate" onclick="mtsCatat()">${svg('plus', 15)} Catat Mutasi</button>
+          </div>
+          <div id="mtsChips" class="jr-chips" style="margin-top:12px;"></div>
+        </div>
+
+        <div class="pmb-print-head">
+          <div class="pmb-print-title">RIWAYAT MUTASI MURID</div>
+          <div class="pmb-print-sub">${esc(s.NamaSekolah || '-')}</div>
+        </div>
+        <div class="card pmb-card"><div class="table-responsive"><div id="mtsTableHost"></div></div></div>
+
+        <div class="print-only-signatures">
+          <div>
+            <div>Mengetahui,</div><div>Kepala Sekolah</div><div style="height:55px;"></div>
+            <div><strong><u>${esc(s.NamaKepsek || '....................................')}</u></strong></div>
+            <div>NIP. ${esc(s.NIPKepsek || '-')}</div>
+          </div>
+          <div>
+            <div>${esc(s.Kabupaten || '....................')}, .......................... 20....</div>
+            <div>Guru Kelas / Wali Kelas</div><div style="height:55px;"></div>
+            <div><strong><u>${esc(s.NamaGuru || '....................................')}</u></strong></div>
+            <div>NIP. ${esc(s.NIP || '-')}</div>
+          </div>
+        </div>
+      `;
+      renderMutasiTable_();
+    }
+
+    function renderMutasiTable_() {
+      const host = document.getElementById('mtsTableHost');
+      if (!host) return;
+      const rows = mtsRows_();
+      const g = {};
+      rows.forEach(x => { const k = x.r.jenisPeristiwa || '-'; g[k] = (g[k] || 0) + 1; });
+      const chipHost = document.getElementById('mtsChips');
+      if (chipHost) {
+        chipHost.innerHTML = `<span class="jr-chip jr-chip-h">Total <b>${rows.length}</b></span>` +
+          Object.keys(g).map(k => `<span class="jr-chip jr-chip-s">${esc(k)} <b>${g[k]}</b></span>`).join('');
+      }
+      if (!rows.length) { host.innerHTML = '<div class="jr-empty">Belum ada riwayat mutasi untuk filter ini.</div>'; return; }
+      host.innerHTML = `
+        <table class="pmb-table">
+          <thead><tr><th style="width:36px;">NO</th><th>Tanggal</th><th>Murid</th><th>Peristiwa</th><th>Rombel</th><th>TA / Semester</th><th>Status</th><th>Catatan</th></tr></thead>
+          <tbody>${rows.map((x, i) => {
+            const st = x.r.status || '-';
+            const bc = st === 'Aktif' ? 'badge-aktif' : (st === 'Mutasi Keluar' ? 'badge-mutasi' : 'badge-nonaktif');
+            return `<tr>
+              <td class="pmb-no">${i + 1}</td>
+              <td class="jr-tgl">${esc(jrnTanggalPendek_(x.r.tanggalMulai))}</td>
+              <td style="font-weight:700;">${esc(x.m ? x.m.namaPesertaDidik : '(murid dihapus)')}</td>
+              <td>${esc(x.r.jenisPeristiwa || '-')}</td>
+              <td>${esc(x.r.namaKelas || '-')}</td>
+              <td>${esc(x.r.tahunAjaran || '-')} (${esc(x.r.semester || '-')})</td>
+              <td><span class="badge ${bc}">${esc(st)}</span></td>
+              <td style="white-space:pre-wrap;">${esc(x.r.catatan || '-')}</td>
+            </tr>`;
+          }).join('')}</tbody>
+        </table>`;
+    }
+
+    function mtsCatat() {
+      const id = (document.getElementById('mtsPilihMurid') || {}).value;
+      if (!id) { toast('Pilih murid terlebih dahulu.'); return; }
+      openModalMutasiMurid(id);
+    }
+
+    function showToast(msg, type) {
+      toast(msg);
+    }
+
+    function tingkatToNumber_(val) {
+      const s = String(val || '').trim().toUpperCase();
+      if (/^\d+$/.test(s)) return Number(s);
+      const roman = { I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6, VII: 7, VIII: 8, IX: 9, X: 10, XI: 11, XII: 12, XIII: 13 };
+      return roman[s] || 0;
+    }
+
+    function parseTingkatAngka(val) {
+      const s = String(val || '').trim().toUpperCase();
+      if (/^\d+$/.test(s)) return Number(s);
+      const roman = { I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6, VII: 7, VIII: 8, IX: 9, X: 10, XI: 11, XII: 12, XIII: 13 };
+      return roman[s] || 0;
+    }
+
+    function loadKelengkapanKurikuler() {
+      document.getElementById('main').innerHTML = `<div class="card" style="padding:36px;text-align:center;color:var(--text-muted);">Memuat data kelengkapan kurikuler...</div>`;
+      google.script.run
+        .withSuccessHandler(res => {
+          state.kkLoaded = true;
+          if (res.rombelList) state.listRombel = res.rombelList;
+          if (res.kurikulerItems) state.kurikulerItems = res.kurikulerItems;
+          state.kkOrgList = res.orgList || [];
+          state.kkTPList = res.tpList || [];
+          state.kkDPLList = res.dplList || [];
+          state.kkEkskulKompList = res.ekskulKompList || [];
+
+          const s = res.settings || (state.dashboard && state.dashboard.settings) || {};
+          if (!state.kkSemester) state.kkSemester = s.SemesterAktif || 'Ganjil';
+          if (!state.kkSelectedKelasId && state.listRombel && state.listRombel.length > 0) {
+            state.kkSelectedKelasId = state.listRombel[0].id;
+          }
+          syncKelengkapanDrafts();
+          document.getElementById('main').innerHTML = renderKelengkapanKurikuler();
+      requestAnimationFrame(autoResizeAllTP);
+        })
+        .withFailureHandler(err => {
+          showToast(err.message || 'Gagal memuat kelengkapan kurikuler', 'error');
+          document.getElementById('main').innerHTML = `<div class="card" style="padding:24px;color:#b91c1c;">Gagal memuat data: ${esc(err.message || '')}</div>`;
+        })
+        .getKelengkapanKurikulerData();
+    }
+
+    function normStr_(s) {
+      if (s == null) return '';
+      return String(s)
+        .toLowerCase()
+        .trim()
+        .replace(/\s+/g, ' ');
+    }
+
+    function matchPeriodeKK_(x, ta, sem) {
+      return x && normStr_(x.tahunAjaran) === normStr_(ta) && normStr_(x.semester) === normStr_(sem);
+    }
+
+    function getKKCurrentRombel() {
+      return (state.listRombel || []).find(r => r.id === state.kkSelectedKelasId) || null;
+    }
+
+    function getKKTahunAjaran() {
+      const rm = getKKCurrentRombel();
+      const s = (state.dashboard && state.dashboard.settings) || {};
+      return normStr_((rm && rm.tahunAjaran) || s.TahunAjaranAktif || '');
+    }
+
+    function getKKMapelIntraForRombel(rm) {
+      if (!rm) return [];
+      const kelasNorm = normStr_(rm.namaKelas || '');
+      const idNorm = normStr_(rm.id || '');
+      const tingkatNorm = normStr_(rm.tingkat || '');
+      const faseNorm = normStr_(rm.fase || '');
+      return (state.kurikulerItems || []).filter(item => {
+        if (normStr_(item.jenis || '') !== 'intrakurikuler') return false;
+        const rombelTerkaitNorm = normStr_(item.rombelTerkait || '');
+        const rombelMatch = !item.rombelTerkait ||
+          rombelTerkaitNorm.indexOf(kelasNorm) !== -1 ||
+          rombelTerkaitNorm.indexOf(idNorm) !== -1;
+        const tingkatMatch = !item.tingkat || normStr_(item.tingkat || '') === tingkatNorm;
+        const faseMatch = !item.fase || normStr_(item.fase || '') === faseNorm;
+        return rombelMatch && (tingkatMatch || faseMatch);
+      });
+    }
+
+    function syncKelengkapanDrafts() {
+      const rm = getKKCurrentRombel();
+      const ta = getKKTahunAjaran();
+      const sem = state.kkSemester || 'Ganjil';
+
+      state.kkDraftTP = {};
+      if (rm) {
+        const mapels = getKKMapelIntraForRombel(rm);
+        mapels.forEach(m => {
+          const saved = (state.kkTPList || [])
+            .filter(t => matchPeriodeKK_(t, ta, sem) && normStr_(t.kelasId) === normStr_(rm.id) && normStr_(t.kurikulerId) === normStr_(m.id))
+            .sort((a, b) => (a.urutan || 0) - (b.urutan || 0));
+
+          if (saved.length > 0) {
+            state.kkDraftTP[m.id] = saved.map((t, i) => ({
+              id: t.id,
+              kodeTP: t.kodeTP || ('TP-' + (i + 1)),
+              deskripsiTP: t.deskripsiTP || ''
+            }));
+          } else {
+            state.kkDraftTP[m.id] = [
+              { id: '', kodeTP: 'TP-1', deskripsiTP: '' },
+              { id: '', kodeTP: 'TP-2', deskripsiTP: '' }
+            ];
+          }
+        });
+      }
+
+      syncKelengkapanDPLDraft(rm, ta, sem);
+
+      state.kkDraftEkskul = [];
+      if (rm) {
+        const savedEkskul = (state.kkEkskulKompList || []).filter(
+          x => matchPeriodeKK_(x, ta, sem) && normStr_(x.kelasId) === normStr_(rm.id)
+        );
+
+        const namaSet = new Set();
+        (state.kurikulerItems || []).forEach(it => {
+          if (String(it.jenis || '').toLowerCase() === 'ekstrakurikuler' && it.namaKurikuler) {
+            const matchRombel = !it.rombelTerkait ||
+              String(it.rombelTerkait).toLowerCase().indexOf(String(rm.namaKelas || '').toLowerCase()) !== -1 ||
+              String(it.rombelTerkait).indexOf(rm.id) !== -1;
+            if (matchRombel) namaSet.add(String(it.namaKurikuler).trim());
+          }
+        });
+        const orgFound = (state.kkOrgList || []).find(o => o.kelasId === rm.id && o.tahunAjaran === ta);
+        if (orgFound && Array.isArray(orgFound.ekskulRows)) {
+          orgFound.ekskulRows.forEach(er => {
+            if (er && er.nama) namaSet.add(String(er.nama).trim());
+          });
+        }
+        savedEkskul.forEach(se => {
+          if (se.namaEkskul) namaSet.add(String(se.namaEkskul).trim());
+        });
+
+        namaSet.forEach(nama => {
+          const existing = savedEkskul.find(se => se.namaEkskul.toLowerCase() === nama.toLowerCase());
+          const list = existing && Array.isArray(existing.kompetensiList) && existing.kompetensiList.length > 0
+            ? [...existing.kompetensiList]
+            : ['', ''];
+          state.kkDraftEkskul.push({
+            id: existing ? existing.id : '',
+            namaEkskul: nama,
+            kompetensiList: list
+          });
+        });
+      }
+    }
+
+    function onKKFilterChange() {
+      const selKelas = document.getElementById('kkSelectRombel');
+      const selSem = document.getElementById('kkSelectSemester');
+      if (selKelas) state.kkSelectedKelasId = selKelas.value;
+      if (selSem) state.kkSemester = selSem.value;
+      syncKelengkapanDrafts();
+      document.getElementById('main').innerHTML = renderKelengkapanKurikuler();
+      requestAnimationFrame(autoResizeAllTP);
+    }
+
+    function switchKKTab(tab) {
+      state.kkActiveTab = tab;
+      document.getElementById('main').innerHTML = renderKelengkapanKurikuler();
+      requestAnimationFrame(autoResizeAllTP);
+    }
+
+    function renderKelengkapanKurikuler() {
+      const rombels = state.listRombel || [];
+      const rm = getKKCurrentRombel();
+      const ta = getKKTahunAjaran();
+
+      if (!rombels.length) {
+        return `
+          <div class="card" style="padding:36px;text-align:center;">
+            <div style="font-size:36px;margin-bottom:8px;"><svg viewBox="0 0 24 24" width="32" height="32" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg></div>
+            <div style="font-weight:700;margin-bottom:4px;">Belum Ada Data Rombel</div>
+            <div style="font-size:13px;color:var(--text-muted);margin-bottom:14px;">Silakan tambahkan data rombel/kelas terlebih dahulu sebelum mengatur kelengkapan kurikuler.</div>
+            <button class="btn btn-primary" onclick="selectMenu('data-rombel')">Buka Data Rombel</button>
+          </div>
+        `;
+      }
+
+      const filterBar = `
+        <div class="card" style="margin-bottom:16px;">
+          <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;justify-content:space-between;">
+            <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;flex:1;">
+              <div style="min-width:230px;">
+                <label class="form-label" style="font-size:12px;">Rombel / Kelas</label>
+                <select id="kkSelectRombel" class="form-control" onchange="onKKFilterChange()">
+                  ${rombels.map(r => `
+                    <option value="${esc(r.id)}" ${r.id === state.kkSelectedKelasId ? 'selected' : ''}>
+                      ${esc(r.namaKelas)} (${esc(r.jenjang || '-')} • ${esc(r.fase || 'Tingkat ' + r.tingkat)})
+                    </option>
+                  `).join('')}
+                </select>
+              </div>
+              <div style="min-width:160px;">
+                <label class="form-label" style="font-size:12px;">Semester</label>
+                <select id="kkSelectSemester" class="form-control" onchange="onKKFilterChange()">
+                  <option value="Ganjil" ${state.kkSemester === 'Ganjil' ? 'selected' : ''}>Semester Ganjil</option>
+                  <option value="Genap" ${state.kkSemester === 'Genap' ? 'selected' : ''}>Semester Genap</option>
+                </select>
+              </div>
+              <div style="padding:8px 12px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;font-size:12px;color:#166534;">
+                <strong>TA:</strong> ${esc(ta || '-')} &bull;
+                <strong>Jenjang:</strong> ${esc((rm && rm.jenjang) || '-')} &bull;
+                <strong>Fase/Tingkat:</strong> ${esc((rm && (rm.fase || rm.tingkat)) || '-')}
+              </div>
+            </div>
+            <button class="btn btn-outline" onclick="loadKelengkapanKurikuler()" title="Muat ulang data dari server"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg> Muat Ulang</button>
+          </div>
+
+          <div style="display:flex;gap:8px;margin-top:16px;border-top:1px solid var(--border);padding-top:14px;flex-wrap:wrap;">
+            <button class="btn ${state.kkActiveTab === 'intra' ? 'btn-primary' : 'btn-outline'}" onclick="switchKKTab('intra')">
+              <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg> 1. Intrakurikuler (TP per Mapel)
+            </button>
+            <button class="btn ${state.kkActiveTab === 'koku' ? 'btn-primary' : 'btn-outline'}" onclick="switchKKTab('koku')">
+              <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg> 2. Kokurikuler (8 Profil Lulusan)
+            </button>
+            <button class="btn ${state.kkActiveTab === 'ekskul' ? 'btn-primary' : 'btn-outline'}" onclick="switchKKTab('ekskul')">
+              <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="7"></circle><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"></polyline></svg> 3. Ekstrakurikuler (Kompetensi / Tema)
+            </button>
+          </div>
+        </div>
+      `;
+
+      let tabContent = '';
+      if (state.kkActiveTab === 'intra') tabContent = renderKKTabIntra(rm);
+      else if (state.kkActiveTab === 'koku') tabContent = renderKKTabKoku(rm);
+      else tabContent = renderKKTabEkskul(rm);
+
+      return filterBar + tabContent;
+    }
+
+    function renderKKTabIntra(rm) {
+      const mapels = getKKMapelIntraForRombel(rm);
+      if (!mapels.length) {
+        return `
+          <div class="card" style="padding:32px;text-align:center;">
+            <div style="font-size:32px;margin-bottom:8px;"><svg viewBox="0 0 24 24" width="32" height="32" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg></div>
+            <div style="font-weight:700;margin-bottom:4px;">Belum Ada Mapel Intrakurikuler untuk Rombel Ini</div>
+            <div style="font-size:13px;color:var(--text-muted);margin-bottom:14px;">
+              Tambahkan mata pelajaran Intrakurikuler untuk <strong>${esc(rm.namaKelas)}</strong> di menu Data Kurikuler terlebih dahulu.
+            </div>
+            <button class="btn btn-primary" onclick="selectMenu('data-kurikuler')">Buka Data Kurikuler</button>
+          </div>
+        `;
+      }
+
+      const cardsHtml = mapels.map((m, mIdx) => {
+        const rows = state.kkDraftTP[m.id] || [
+          { id: '', kodeTP: 'TP-1', deskripsiTP: '' },
+          { id: '', kodeTP: 'TP-2', deskripsiTP: '' }
+        ];
+
+        const rowsHtml = rows.map((tp, idx) => `
+          <tr>
+            <td style="width:44px;text-align:center;font-weight:600;color:var(--text-muted);">${idx + 1}</td>
+            <td style="width:120px;">
+              <input type="text" class="form-control" style="padding:6px 8px;font-size:13px;"
+                value="${esc(tp.kodeTP)}" placeholder="TP-${idx + 1}"
+                oninput="updateDraftTPField('${esc(m.id)}', ${idx}, 'kodeTP', this.value)">
+            </td>
+            <td>
+              <textarea
+                class="tp-textarea"
+                rows="1"
+                placeholder="Tuliskan deskripsi Tujuan Pembelajaran (TP)..."
+                oninput="autoResizeTP(this); updateDraftTPField('${esc(m.id)}', ${idx}, 'deskripsiTP', this.value)">${esc(tp.deskripsiTP || '')}</textarea>
+            </td>
+            <td style="width:48px;text-align:center;">
+              <button type="button" class="btn btn-outline" style="padding:4px 8px;color:#dc2626;border-color:#fecaca;"
+                title="Hapus baris TP" onclick="removeDraftTPRow('${esc(m.id)}', ${idx})"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
+            </td>
+          </tr>
+        `).join('');
+
+        return `
+          <div class="card" style="margin-bottom:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+              <div>
+                <div style="font-weight:700;font-size:15px;color:var(--text-main);">
+                  ${mIdx + 1}. ${esc(m.namaKurikuler)}
+                  ${m.kode ? `<span style="font-size:12px;color:var(--text-muted);font-weight:500;">(${esc(m.kode)})</span>` : ''}
+                </div>
+                <div style="font-size:12px;color:var(--text-muted);">
+                  Guru: ${esc(m.guruMapel || '-')} &bull; KKTP: ${esc(m.kktp || '-')}
+                </div>
+              </div>
+              <button type="button" class="btn btn-outline" style="font-size:12px;padding:6px 12px;"
+                onclick="addDraftTPRow('${esc(m.id)}')">
+                + Tambah TP
+              </button>
+            </div>
+
+            <div class="table-wrap">
+              <table class="table" style="margin-bottom:0;">
+                <thead>
+                  <tr>
+                    <th style="width:44px;text-align:center;">No</th>
+                    <th style="width:120px;">Kode TP</th>
+                    <th>Deskripsi Tujuan Pembelajaran (TP)</th>
+                    <th style="width:48px;text-align:center;">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${rowsHtml}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:10px;">
+          <div style="font-size:13px;color:var(--text-muted);">
+            Isi Tujuan Pembelajaran (TP) tiap mata pelajaran untuk <strong>${esc(rm.namaKelas)}</strong> (${esc(state.kkSemester)}). Baris kosong tidak akan disimpan.
+          </div>
+          <button id="btnSaveKKIntra" class="btn btn-primary" onclick="saveKKIntra()"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg> Simpan Semua TP Intrakurikuler</button>
+        </div>
+        ${cardsHtml}
+        <div style="display:flex;justify-content:flex-end;margin-top:8px;">
+          <button class="btn btn-primary" onclick="saveKKIntra()"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg> Simpan Semua TP Intrakurikuler</button>
+        </div>
+      `;
+    }
+
+    function updateDraftTPField(kurikulerId, idx, field, val) {
+      if (!state.kkDraftTP[kurikulerId] || !state.kkDraftTP[kurikulerId][idx]) return;
+      state.kkDraftTP[kurikulerId][idx][field] = val;
+    }
+
+    function autoResizeTP(el) {
+      if (!el) return;
+      el.style.height = 'auto';
+      el.style.height = el.scrollHeight + 'px';
+    }
+
+    function autoResizeAllTP() {
+      document.querySelectorAll('.tp-textarea').forEach(el => autoResizeTP(el));
+    }
+
+    function addDraftTPRow(kurikulerId) {
+      if (!state.kkDraftTP[kurikulerId]) state.kkDraftTP[kurikulerId] = [];
+      const nextNum = state.kkDraftTP[kurikulerId].length + 1;
+      state.kkDraftTP[kurikulerId].push({ id: '', kodeTP: 'TP-' + nextNum, deskripsiTP: '' });
+      document.getElementById('main').innerHTML = renderKelengkapanKurikuler();
+      requestAnimationFrame(autoResizeAllTP);
+    }
+
+    function removeDraftTPRow(kurikulerId, idx) {
+      if (!state.kkDraftTP[kurikulerId]) return;
+      state.kkDraftTP[kurikulerId].splice(idx, 1);
+      if (state.kkDraftTP[kurikulerId].length === 0) {
+        state.kkDraftTP[kurikulerId].push({ id: '', kodeTP: 'TP-1', deskripsiTP: '' });
+      }
+      document.getElementById('main').innerHTML = renderKelengkapanKurikuler();
+      requestAnimationFrame(autoResizeAllTP);
+    }
+
+    function saveKKIntra() {
+      const rm = getKKCurrentRombel();
+      if (!rm) return;
+      const items = [];
+      Object.keys(state.kkDraftTP).forEach(kurikulerId => {
+        (state.kkDraftTP[kurikulerId] || []).forEach((tp, idx) => {
+          if (String(tp.deskripsiTP || '').trim()) {
+            items.push({
+              id: tp.id || '',
+              kurikulerId: kurikulerId,
+              kodeTP: String(tp.kodeTP || '').trim() || ('TP-' + (idx + 1)),
+              deskripsiTP: String(tp.deskripsiTP || '').trim(),
+              urutan: idx + 1
+            });
+          }
+        });
+      });
+
+      showToast('Menyimpan Tujuan Pembelajaran...', 'info');
+      google.script.run
+        .withSuccessHandler(res => {
+          state.kkTPList = res.tpList || [];
+          syncKelengkapanDrafts();
+          document.getElementById('main').innerHTML = renderKelengkapanKurikuler();
+      requestAnimationFrame(autoResizeAllTP);
+          showToast('Tujuan Pembelajaran berhasil disimpan!', 'success');
+        })
+        .withFailureHandler(err => showToast(err.message || 'Gagal menyimpan TP', 'error'))
+        .saveTPIntrakurikuler({
+          kelasId: rm.id,
+          tahunAjaran: getKKTahunAjaran(),
+          semester: state.kkSemester,
+          items: items
+        });
+    }
+
+    function getJenjangAcuanDPL(rm) {
+      const jenjangRaw = String((rm && rm.jenjang) || '').toUpperCase();
+      const jenisRaw = String((rm && rm.jenisSekolah) || '').toUpperCase();
+      const faseRaw = String((rm && rm.fase) || '').toUpperCase();
+      const tkt = parseTingkatAngka((rm && rm.tingkat) || '');
+
+      if (['PAUD', 'SD', 'SMP', 'SMA', 'SMK'].includes(jenjangRaw)) {
+        return jenjangRaw;
+      }
+
+      if (jenjangRaw.includes('SLB') || jenisRaw.includes('SLB') || jenisRaw.includes('KHUSUS')) {
+        if (faseRaw.includes('A') || faseRaw.includes('B') || faseRaw.includes('C') || (tkt >= 1 && tkt <= 6)) {
+          return 'SD';
+        }
+        if (faseRaw.includes('D') || (tkt >= 7 && tkt <= 9)) {
+          return 'SMP';
+        }
+        if (faseRaw.includes('E') || faseRaw.includes('F') || tkt >= 10) {
+          const namaKls = String((rm && rm.namaKelas) || '').toUpperCase();
+          return (namaKls.includes('SMK') || namaKls.includes('KEJURUAN') || namaKls.includes('KETERAMPILAN')) ? 'SMK' : 'SMA';
+        }
+        return 'SD';
+      }
+
+      if (tkt >= 1 && tkt <= 6) return 'SD';
+      if (tkt >= 7 && tkt <= 9) return 'SMP';
+      if (tkt >= 10) return 'SMA';
+      return 'SD';
+    }
+
+    function syncKelengkapanDPLDraft(rm, ta, sem) {
+      state.kkDraftDPL = {};
+      DPL_MASTER_LIST.forEach(d => {
+        const subMap = {};
+        (d.subdimensi || []).forEach(s => {
+          subMap[s.kode] = false;
+        });
+        state.kkDraftDPL[d.kode] = {
+          checked: false,
+          subdimensi: subMap
+        };
+      });
+
+      if (!rm) return;
+      const foundDpl = (state.kkDPLList || []).find(
+        x => matchPeriodeKK_(x, ta, sem) && normStr_(x.kelasId) === normStr_(rm.id)
+      );
+      if (foundDpl && Array.isArray(foundDpl.dplItems)) {
+        foundDpl.dplItems.forEach(it => {
+          if (!state.kkDraftDPL[it.kode]) return;
+          state.kkDraftDPL[it.kode].checked = true;
+          (it.subdimensi || []).forEach(sub => {
+            const subKode = typeof sub === 'string' ? sub : (sub && sub.kode);
+            if (subKode && subKode in state.kkDraftDPL[it.kode].subdimensi) {
+              state.kkDraftDPL[it.kode].subdimensi[subKode] = true;
+            }
+          });
+        });
+      }
+    }
+
+    function renderKKTabKoku(rm) {
+      const jenjangAcuan = getJenjangAcuanDPL(rm);
+      const selectedDplCount = DPL_MASTER_LIST.filter(d => state.kkDraftDPL[d.kode] && state.kkDraftDPL[d.kode].checked).length;
+      const selectedSubCount = DPL_MASTER_LIST.reduce((acc, d) => {
+        const st = state.kkDraftDPL[d.kode];
+        if (!st || !st.checked) return acc;
+        return acc + Object.values(st.subdimensi || {}).filter(Boolean).length;
+      }, 0);
+
+      const listHtml = DPL_MASTER_LIST.map((d, idx) => {
+        const st = state.kkDraftDPL[d.kode] || { checked: false, subdimensi: {} };
+        const checkedSubsInDpl = Object.values(st.subdimensi || {}).filter(Boolean).length;
+
+        const subHtml = (d.subdimensi || []).map(sub => {
+          const isSubChecked = !!(st.subdimensi && st.subdimensi[sub.kode]);
+          const capJenjang = (sub.capaian && sub.capaian[jenjangAcuan]) || {};
+
+          return `
+            <div style="border:1px solid ${isSubChecked ? '#86efac' : '#e5e7eb'};background:${isSubChecked ? '#ffffff' : '#f9fafb'};border-radius:8px;padding:10px 12px;margin-top:8px;">
+              <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;">
+                <input type="checkbox" style="width:16px;height:16px;margin-top:2px;accent-color:#15803d;cursor:pointer;"
+                  ${isSubChecked ? 'checked' : ''}
+                  onchange="toggleDraftSubDPL('${d.kode}', '${sub.kode}', this.checked)">
+                <div style="flex:1;">
+                  <div style="font-weight:700;font-size:13px;color:var(--text-main);">
+                    ${esc(sub.nama)} <span style="font-size:11px;color:var(--text-muted);font-weight:500;">(${esc(sub.kode)})</span>
+                  </div>
+                  ${isSubChecked ? `
+                    <div style="margin-top:6px;font-size:12px;line-height:1.45;color:#374151;background:#f0fdf4;border-radius:6px;padding:8px 10px;">
+                      <div><strong>Berkembang:</strong> ${esc(capJenjang.BERKEMBANG || '-')}</div>
+                      <div style="margin-top:3px;"><strong>Cakap:</strong> ${esc(capJenjang.CAKAP || '-')}</div>
+                      <div style="margin-top:3px;"><strong>Mahir:</strong> ${esc(capJenjang.MAHIR || '-')}</div>
+                    </div>
+                  ` : ''}
+                </div>
+              </label>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div style="border:1px solid ${st.checked ? '#16a34a' : 'var(--border)'};background:${st.checked ? '#f0fdf4' : '#ffffff'};border-radius:10px;padding:14px;margin-bottom:10px;transition:all .15s;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+              <label style="display:flex;align-items:center;gap:12px;cursor:pointer;flex:1;">
+                <input type="checkbox" style="width:18px;height:18px;accent-color:#15803d;cursor:pointer;"
+                  ${st.checked ? 'checked' : ''}
+                  onchange="toggleDraftDPL('${d.kode}', this.checked)">
+                <span style="font-weight:700;font-size:14px;color:var(--text-main);">
+                  ${idx + 1}. ${esc(d.nama)}
+                </span>
+              </label>
+              ${st.checked ? `
+                <span style="font-size:11px;font-weight:700;color:#166534;background:#dcfce7;padding:3px 9px;border-radius:999px;">
+                  ${checkedSubsInDpl} / ${(d.subdimensi || []).length} Subdimensi dipilih
+                </span>
+              ` : ''}
+            </div>
+            ${st.checked ? `
+              <div style="margin-top:10px;padding-left:28px;">
+                <div style="font-size:12px;font-weight:600;color:#166534;">
+                  Pilih subdimensi yang dicapai (Acuan deskripsi jenjang: ${esc(jenjangAcuan)}):
+                </div>
+                ${subHtml}
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
+            <div>
+              <div class="card-title">8 Dimensi Profil Lulusan (DPL) — ${esc(rm.namaKelas)}</div>
+              <div class="card-subtitle">
+                Semester <strong>${esc(state.kkSemester)}</strong> &bull; Acuan Deskripsi: <strong>${esc(jenjangAcuan)}</strong> &bull;
+                <strong>${selectedDplCount}</strong> DPL &amp; <strong>${selectedSubCount}</strong> Subdimensi dipilih.
+              </div>
+            </div>
+            <button class="btn btn-primary" onclick="saveKKKoku()">Simpan Pilihan DPL &amp; Subdimensi</button>
+          </div>
+          ${listHtml}
+          <div style="display:flex;justify-content:flex-end;margin-top:12px;">
+            <button class="btn btn-primary" onclick="saveKKKoku()">Simpan Pilihan DPL &amp; Subdimensi</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function toggleDraftDPL(kode, checked) {
+      const master = DPL_MASTER_LIST.find(d => d.kode === kode);
+      if (!state.kkDraftDPL[kode]) {
+        const subMap = {};
+        (master && master.subdimensi || []).forEach(s => { subMap[s.kode] = false; });
+        state.kkDraftDPL[kode] = { checked: false, subdimensi: subMap };
+      }
+      state.kkDraftDPL[kode].checked = !!checked;
+      if (!checked) {
+        Object.keys(state.kkDraftDPL[kode].subdimensi || {}).forEach(sk => {
+          state.kkDraftDPL[kode].subdimensi[sk] = false;
+        });
+      }
+      document.getElementById('main').innerHTML = renderKelengkapanKurikuler();
+      requestAnimationFrame(autoResizeAllTP);
+    }
+
+    function toggleDraftSubDPL(dplKode, subKode, checked) {
+      if (!state.kkDraftDPL[dplKode]) return;
+      if (!state.kkDraftDPL[dplKode].subdimensi) state.kkDraftDPL[dplKode].subdimensi = {};
+      state.kkDraftDPL[dplKode].subdimensi[subKode] = !!checked;
+      document.getElementById('main').innerHTML = renderKelengkapanKurikuler();
+      requestAnimationFrame(autoResizeAllTP);
+    }
+
+    function saveKKKoku() {
+      const rm = getKKCurrentRombel();
+      if (!rm) return;
+      const jenjangAcuan = getJenjangAcuanDPL(rm);
+      const dplItems = [];
+
+      DPL_MASTER_LIST.forEach(d => {
+        const st = state.kkDraftDPL[d.kode];
+        if (st && st.checked) {
+          const selectedSubs = (d.subdimensi || [])
+            .filter(s => st.subdimensi && st.subdimensi[s.kode])
+            .map(s => ({
+              kode: s.kode,
+              nama: s.nama,
+              jenjangAcuan: jenjangAcuan,
+              capaian: (s.capaian && s.capaian[jenjangAcuan]) || {}
+            }));
+
+          dplItems.push({
+            kode: d.kode,
+            nama: d.nama,
+            jenjangAcuan: jenjangAcuan,
+            subdimensi: selectedSubs
+          });
+        }
+      });
+
+      showToast('Menyimpan pilihan DPL & Subdimensi Kokurikuler...', 'info');
+      google.script.run
+        .withSuccessHandler(res => {
+          state.kkDPLList = res.dplList || [];
+          syncKelengkapanDrafts();
+          document.getElementById('main').innerHTML = renderKelengkapanKurikuler();
+      requestAnimationFrame(autoResizeAllTP);
+          showToast('Pilihan DPL & Subdimensi berhasil disimpan!', 'success');
+        })
+        .withFailureHandler(err => showToast(err.message || 'Gagal menyimpan DPL', 'error'))
+        .saveDPLKokurikuler({
+          kelasId: rm.id,
+          tahunAjaran: getKKTahunAjaran(),
+          semester: state.kkSemester,
+          dplItems: dplItems
+        });
+    }
+
+    function renderKKTabEkskul(rm) {
+      const groups = state.kkDraftEkskul || [];
+
+      const addEkskulHeader = `
+        <div class="card" style="margin-bottom:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+            <div>
+              <div class="card-title"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="7"></circle><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"></polyline></svg> Kompetensi / Tema Ekstrakurikuler — ${esc(rm.namaKelas)}</div>
+              <div class="card-subtitle">
+                Jenjang <strong>${esc(rm.jenjang || '-')}</strong> (${esc(rm.fase || 'Tingkat ' + rm.tingkat)}) &bull; Semester <strong>${esc(state.kkSemester)}</strong>. Digunakan sebagai acuan deskripsi rapor ekstrakurikuler.
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-outline" onclick="addDraftEkskulGroup()">+ Tambah Ekstrakurikuler</button>
+              <button type="button" class="btn btn-primary" onclick="saveKKEkskul()"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg> Simpan Kompetensi Ekskul</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      if (!groups.length) {
+        return addEkskulHeader + `
+          <div class="card" style="padding:32px;text-align:center;">
+            <div style="font-size:32px;margin-bottom:8px;"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle></svg></div>
+            <div style="font-weight:700;margin-bottom:4px;">Belum Ada Ekstrakurikuler untuk Rombel Ini</div>
+            <div style="font-size:13px;color:var(--text-muted);margin-bottom:14px;">
+              Klik tombol <strong>+ Tambah Ekstrakurikuler</strong> di atas untuk menambahkan kegiatan ekstrakurikuler beserta kompetensi/temanya pada rombel ini.
+            </div>
+            <button type="button" class="btn btn-primary" onclick="addDraftEkskulGroup()">+ Tambah Ekstrakurikuler</button>
+          </div>
+        `;
+      }
+
+      const cardsHtml = groups.map((g, gIdx) => {
+        const kompRows = (g.kompetensiList || []).map((kVal, kIdx) => `
+          <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;">
+            <span style="width:26px;text-align:center;font-size:12px;font-weight:700;color:var(--text-muted);">${kIdx + 1}.</span>
+            <input type="text" class="form-control" style="font-size:13px;padding:7px 10px;"
+              value="${esc(kVal)}"
+              placeholder="Contoh: Menguasai teknik dasar baris-berbaris dan tali-temali..."
+              oninput="updateDraftEkskulKomp(${gIdx}, ${kIdx}, this.value)">
+            <button type="button" class="btn btn-outline" style="padding:5px 9px;color:#dc2626;border-color:#fecaca;"
+              title="Hapus kompetensi" onclick="removeDraftEkskulKomp(${gIdx}, ${kIdx})"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
+          </div>
+        `).join('');
+
+        return `
+          <div class="card" style="margin-bottom:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+              <div style="flex:1;min-width:240px;">
+                <label style="font-size:11px;font-weight:700;color:var(--text-muted);display:block;margin-bottom:4px;">
+                  Nama Kegiatan Ekstrakurikuler (${esc(rm.namaKelas)} • ${esc(rm.jenjang || '-')})
+                </label>
+                <input type="text" class="form-control" style="font-weight:700;"
+                  value="${esc(g.namaEkskul)}"
+                  placeholder="Contoh: Pramuka / Drumband / Pencak Silat..."
+                  oninput="updateDraftEkskulName(${gIdx}, this.value)">
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <button type="button" class="btn btn-outline" style="font-size:12px;padding:6px 12px;"
+                  onclick="addDraftEkskulKomp(${gIdx})">+ Tambah Kompetensi/Tema</button>
+                <button type="button" class="btn btn-outline" style="font-size:12px;padding:6px 10px;color:#dc2626;border-color:#fecaca;"
+                  onclick="removeDraftEkskulGroup(${gIdx})"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg> Hapus Ekskul</button>
+              </div>
+            </div>
+            <div>
+              ${kompRows}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return addEkskulHeader + cardsHtml + `
+        <div style="display:flex;justify-content:flex-end;margin-top:8px;">
+          <button type="button" class="btn btn-primary" onclick="saveKKEkskul()"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg> Simpan Kompetensi Ekskul</button>
+        </div>
+      `;
+    }
+
+    function addDraftEkskulGroup() {
+      state.kkDraftEkskul.push({
+        id: '',
+        namaEkskul: '',
+        kompetensiList: ['', '']
+      });
+      document.getElementById('main').innerHTML = renderKelengkapanKurikuler();
+      requestAnimationFrame(autoResizeAllTP);
+    }
+
+    function removeDraftEkskulGroup(gIdx) {
+      state.kkDraftEkskul.splice(gIdx, 1);
+      document.getElementById('main').innerHTML = renderKelengkapanKurikuler();
+      requestAnimationFrame(autoResizeAllTP);
+    }
+
+    function updateDraftEkskulName(gIdx, val) {
+      if (!state.kkDraftEkskul[gIdx]) return;
+      state.kkDraftEkskul[gIdx].namaEkskul = val;
+    }
+
+    function addDraftEkskulKomp(gIdx) {
+      if (!state.kkDraftEkskul[gIdx]) return;
+      state.kkDraftEkskul[gIdx].kompetensiList.push('');
+      document.getElementById('main').innerHTML = renderKelengkapanKurikuler();
+      requestAnimationFrame(autoResizeAllTP);
+    }
+
+    function removeDraftEkskulKomp(gIdx, kIdx) {
+      if (!state.kkDraftEkskul[gIdx]) return;
+      state.kkDraftEkskul[gIdx].kompetensiList.splice(kIdx, 1);
+      if (state.kkDraftEkskul[gIdx].kompetensiList.length === 0) {
+        state.kkDraftEkskul[gIdx].kompetensiList.push('');
+      }
+      document.getElementById('main').innerHTML = renderKelengkapanKurikuler();
+      requestAnimationFrame(autoResizeAllTP);
+    }
+
+    function updateDraftEkskulKomp(gIdx, kIdx, val) {
+      if (!state.kkDraftEkskul[gIdx]) return;
+      state.kkDraftEkskul[gIdx].kompetensiList[kIdx] = val;
+    }
+
+    function saveKKEkskul() {
+      const rm = getKKCurrentRombel();
+      if (!rm) return;
+
+      const validGroups = (state.kkDraftEkskul || [])
+        .filter(g => String(g.namaEkskul || '').trim() !== '')
+        .map(g => ({
+          id: g.id || '',
+          namaEkskul: String(g.namaEkskul || '').trim(),
+          kompetensiList: (g.kompetensiList || []).map(k => String(k || '').trim()).filter(Boolean)
+        }));
+
+      showToast('Menyimpan kompetensi ekstrakurikuler...', 'info');
+      google.script.run
+        .withSuccessHandler(res => {
+          state.kkEkskulKompList = res.ekskulKompList || [];
+          syncKelengkapanDrafts();
+          document.getElementById('main').innerHTML = renderKelengkapanKurikuler();
+      requestAnimationFrame(autoResizeAllTP);
+          showToast('Kompetensi ekstrakurikuler berhasil disimpan!', 'success');
+        })
+        .withFailureHandler(err => showToast(err.message || 'Gagal menyimpan kompetensi ekskul', 'error'))
+        .saveKompetensiEkskul({
+          kelasId: rm.id,
+          tahunAjaran: getKKTahunAjaran(),
+          semester: state.kkSemester,
+          ekskulGroups: validGroups
+        });
+    }
+
+</script>

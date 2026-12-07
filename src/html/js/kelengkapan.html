@@ -1,0 +1,841 @@
+<script>
+    /* ================= KELENGKAPAN KURIKULER ================= */
+    const DPL_MASTER_LIST = [
+  {
+    kode: 'DPL-1',
+    nama: 'Keimanan dan Ketakwaan terhadap Tuhan Yang Maha Esa',
+    subdimensi: [
+      {
+        kode: 'DPL-1.1',
+        nama: 'Hubungan dengan Tuhan Yang Maha Esa',
+        capaian: {
+          PAUD: {
+            BERKEMBANG: 'Mengenal Tuhan beserta ciptaan-Nya.',
+            CAKAP: 'Mencontoh dan membiasakan perilaku sesuai perintah Tuhan secara sederhana, seperti berdoa, mengucapkan salam, atau bersyukur, dengan bimbingan orang dewasa.',
+            MAHIR: 'Membiasakan diri melakukan perilaku sesuai perintah Tuhan dalam keseharian secara konsisten, seperti berdoa, mengucapkan salam, atau bersyukur serta menjadi contoh sederhana bagi teman sebaya.'
+          },
+          SD: {
+            BERKEMBANG: 'Mengenal ajaran Tuhan YME melalui cerita, doa, dan praktik ibadah sesuai agamanya serta mulai memahami nilai kebaikan dalam kehidupan nyata.',
+            CAKAP: 'Membiasakan diri melaksanakan ajaran Tuhan YME dalam kehidupan nyata secara konsisten dengan bimbingan orang tua dan guru serta mampu mensyukurinya.',
+            MAHIR: 'Melaksanakan ibadah secara mandiri sesuai ajaran Tuhan YME secara konsisten dalam kehidupan nyata serta menjadi contoh dalam beribadah dan sikap religius di sekolah dan keluarga.'
+          },
+          SMP: {
+            BERKEMBANG: 'Mengenal ajaran dan praktik ibadah sesuai agamanya serta mulai memahami nilai kebaikan dalam kehidupan nyata yang terintegrasi dengan nilai-nilai kemanusiaan yang lebih luas.',
+            CAKAP: 'Melaksanakan ibadah secara mandiri sesuai ajaran agama secara konsisten dalam kehidupan nyata serta menunjukkan pemahaman mendalam terhadap nilai-nilai kebaikan dan kemanusiaan universal.',
+            MAHIR: 'Melaksanakan ibadah secara mandiri dan konsisten sesuai ajaran agama, menjadi teladan dalam praktik ibadah dan sikap religius, serta berperan aktif dalam menerapkan dan menyebarluaskan nilai-nilai kebaikan dan kemanusiaan universal.'
+          },
+          SMA: {
+            BERKEMBANG: 'Melaksanakan ibadah secara mandiri dan konsisten sesuai ajaran agama, menjadi teladan dalam praktik ibadah dan sikap religius, serta berperan aktif dalam menerapkan dan menyebarluaskan nilai-nilai kebaikan dan kemanusiaan universal.',
+            CAKAP: 'Secara konsisten menunjukkan pemahaman dan keyakinan spiritual yang mendalam, menggunakan nilai-nilai agama sebagai landasan dalam pengambilan keputusan dan tindakan yang berdampak positif bagi diri sendiri dan masyarakat luas.',
+            MAHIR: 'Secara konsisten menunjukkan pemahaman dan keyakinan spiritual yang mendalam, menggunakan nilai-nilai agama sebagai landasan dalam pengambilan keputusan dan tindakan yang berdampak positif bagi diri sendiri dan masyarakat luas.'
+          },
+          SMK: {
+            BERKEMBANG: 'Melaksanakan ibadah secara mandiri dan konsisten sesuai ajaran agama, menjadi teladan dalam praktik ibadah dan sikap religius, serta berperan aktif dalam menerapkan dan menyebarluaskan nilai-nilai kebaikan dan kemanusiaan universal.',
+            CAKAP: 'Secara konsisten menunjukkan pemahaman dan keyakinan spiritual yang mendalam, menggunakan nilai-nilai agama sebagai landasan dalam pengambilan keputusan dan etika kerja yang profesional.',
+            MAHIR: 'Menunjukkan integritas spiritual yang kokoh, mengintegrasikan nilai-nilai keagamaan dalam praktik profesional, serta menjadi pemimpin yang mempromosikan etika berbasis keagamaan di lingkungan kerja/industri.'
+          }
+        }
+      },
+      {
+        kode: 'DPL-1.2',
+        nama: 'Hubungan dengan sesama Manusia',
+        capaian: {
+          PAUD: {
+            BERKEMBANG: 'Mengenal konsep perilaku baik dan buruk, seperti berbagi atau berbohong, dan mampu meniru perilaku yang diajarkan oleh orang dewasa dalam situasi tertentu dengan pengawasan dan bimbingan yang ketat.',
+            CAKAP: 'Memahami konsep dasar akhlak mulia dalam kehidupan sehari-hari melalui sikap kasih sayang, kejujuran, keadilan, dan tanggung jawab dalam berinteraksi dengan teman sebaya atau keluarga.',
+            MAHIR: 'Menunjukkan perilaku akhlak mulia dalam kehidupan sehari-hari melalui sikap kasih sayang, kejujuran, keadilan, dan tanggung jawab dalam berinteraksi dengan sesama dengan bimbingan orang dewasa.'
+          },
+          SD: {
+            BERKEMBANG: 'Mengenal dan mencoba bersikap jujur, peduli, dan tanggung jawab dengan bimbingan.',
+            CAKAP: 'Membiasakan bersikap jujur, adil, peduli, dan bertanggung jawab dalam interaksi dalam kehidupan nyata.',
+            MAHIR: 'Mampu mengajak teman sebaya untuk peduli terhadap lingkungan serta menunjukkan inisiatif dalam menjaga kebersihan lingkungan dan kelestarian alam sekitar.'
+          },
+          SMP: {
+            BERKEMBANG: 'Mampu menunjukkan sikap jujur, adil, peduli, dan bertanggung jawab dalam interaksi sosial dengan bimbingan.',
+            CAKAP: 'Membiasakan sikap jujur, adil, peduli, dan bertanggung jawab dalam interaksi sosial dan mampu mengidentifikasi serta mengatasi perbedaan dalam interaksi tersebut.',
+            MAHIR: 'Secara konsisten menunjukkan sikap jujur, adil, peduli, dan bertanggung jawab, serta menjadi inisiator dalam membangun interaksi sosial yang inklusif dan harmonis di berbagai lingkungan.'
+          },
+          SMA: {
+            BERKEMBANG: 'Secara konsisten menunjukkan sikap jujur, adil, peduli, dan bertanggung jawab, serta menjadi inisiator dalam membangun interaksi sosial yang inklusif dan harmonis di berbagai lingkungan.',
+            CAKAP: 'Menjadi teladan dan mengambil peran kepemimpinan dalam mempromosikan dan mewujudkan sikap jujur, adil, peduli, dan bertanggung jawab di lingkungan yang lebih luas (sekolah dan masyarakat).',
+            MAHIR: 'Menunjukkan komitmen kuat dan menjadi advokat untuk nilai-nilai kemanusiaan universal, keadilan sosial, dan kesetaraan dalam berbagai konteks sosial dan global.'
+          },
+          SMK: {
+            BERKEMBANG: 'Secara konsisten menunjukkan sikap jujur, adil, peduli, dan bertanggung jawab, serta menjadi inisiator dalam membangun interaksi sosial yang inklusif dan harmonis di lingkungan kerja/industri.',
+            CAKAP: 'Menjadi teladan dan mengambil peran kepemimpinan dalam mempromosikan dan mewujudkan sikap jujur, adil, peduli, dan bertanggung jawab dalam tim kerja atau komunitas profesional.',
+            MAHIR: 'Menunjukkan komitmen kuat dan menjadi advokat untuk nilai-nilai kemanusiaan universal dan etika profesional, serta mampu menyelesaikan konflik berdasarkan prinsip keadilan dan kemanusiaan.'
+          }
+        }
+      },
+      {
+        kode: 'DPL-1.3',
+        nama: 'Hubungan dengan Lingkungan Alam',
+        capaian: {
+          PAUD: {
+            BERKEMBANG: 'Menunjukkan kesadaran pentingnya menjaga lingkungan alam.',
+            CAKAP: 'Menjaga lingkungan alam dalam kehidupan sehari-hari.',
+            MAHIR: 'Menjaga lingkungan alam dalam kehidupan sehari-hari dan mengajak teman sebaya.'
+          },
+          SD: {
+            BERKEMBANG: 'Menunjukkan pemahaman tentang pentingnya menjaga kebersihan lingkungan dan kelestarian alam dengan bimbingan.',
+            CAKAP: 'Membiasakan menjaga kebersihan lingkungan dan kelestarian alam secara konsisten dan mandiri.',
+            MAHIR: 'Menjadi contoh bagi teman dalam kepedulian lingkungan serta mampu menunjukkan inisiatif dalam menjaga kebersihan lingkungan dan kelestarian alam.'
+          },
+          SMP: {
+            BERKEMBANG: 'Menunjukkan kesadaran dan mencoba berperilaku untuk menjaga kebersihan lingkungan dan kelestarian alam dengan bimbingan.',
+            CAKAP: 'Membiasakan diri menjaga kebersihan lingkungan dan kelestarian alam secara mandiri dan konsisten, serta mulai menunjukkan kepedulian terhadap isu-isu lingkungan lokal.',
+            MAHIR: 'Menjadi pelopor dan menunjukkan inisiatif dalam menjaga kebersihan lingkungan dan kelestarian alam, serta terlibat aktif dalam upaya-upaya konservasi dan penyelesaian masalah lingkungan di tingkat lokal.'
+          },
+          SMA: {
+            BERKEMBANG: 'Menjadi pelopor dan menunjukkan inisiatif dalam menjaga kebersihan lingkungan dan kelestarian alam, serta terlibat aktif dalam upaya-upaya konservasi dan penyelesaian masalah lingkungan di tingkat lokal.',
+            CAKAP: 'Menunjukkan kesadaran ekologis yang tinggi dan terlibat dalam advokasi serta implementasi solusi berkelanjutan untuk masalah lingkungan di tingkat lokal dan mulai global.',
+            MAHIR: 'Menjadi pemimpin perubahan dan inovator dalam merancang, mempromosikan, dan mengimplementasikan kebijakan atau program untuk pelestarian lingkungan dan keberlanjutan hidup di tingkat nasional/global.'
+          },
+          SMK: {
+            BERKEMBANG: 'Menjadi pelopor dan menunjukkan inisiatif dalam menjaga kebersihan lingkungan dan kelestarian alam di lingkungan industri/sekolah, serta terlibat aktif dalam upaya-upaya konservasi.',
+            CAKAP: 'Menunjukkan kesadaran ekologis yang tinggi dan terlibat dalam advokasi serta implementasi solusi green skills dan praktik kerja berkelanjutan (sustainable practices) di industri.',
+            MAHIR: 'Menjadi pemimpin perubahan dan inovator dalam merancang dan mengimplementasikan solusi teknologi dan proses kerja yang ramah lingkungan dan berkontribusi pada ekonomi hijau.'
+          }
+        }
+      }
+    ]
+  },
+  {
+    kode: 'DPL-2',
+    nama: 'Kewargaan',
+    subdimensi: [
+      {
+        kode: 'DPL-2.1',
+        nama: 'Kewargaan Lokal',
+        capaian: {
+          PAUD: {
+            BERKEMBANG: 'Mengenal aturan yang berlaku di satuan pendidikan dan keluarga.',
+            CAKAP: 'Mematuhi aturan yang berlaku di satuan pendidikan dan keluarga dengan bimbingan.',
+            MAHIR: 'Mematuhi aturan yang berlaku di satuan pendidikan dan keluarga secara mandiri.'
+          },
+          SD: {
+            BERKEMBANG: 'Menunjukkan kesadaran atas aturan, norma, dan nilai sosial budaya yang berlaku di keluarga, satuan pendidikan, dan masyarakat.',
+            CAKAP: 'Berperilaku sesuai aturan, norma, dan nilai sosial budaya yang berlaku di keluarga, satuan pendidikan, dan masyarakat dengan bimbingan.',
+            MAHIR: 'Berperilaku sesuai aturan, norma, dan nilai sosial budaya yang berlaku di keluarga, satuan pendidikan, dan masyarakat secara mandiri.'
+          },
+          SMP: {
+            BERKEMBANG: 'Menunjukkan kesadaran atas aturan, norma, dan nilai sosial budaya yang berlaku di keluarga, satuan pendidikan, dan masyarakat.',
+            CAKAP: 'Berperilaku sesuai aturan, norma, dan nilai sosial budaya yang berlaku di keluarga, satuan pendidikan, dan masyarakat secara mandiri.',
+            MAHIR: 'Menunjukkan inisiatif untuk mendukung dan memastikan aturan, norma, dan nilai sosial budaya yang berlaku di masyarakat terlaksana dengan baik.'
+          },
+          SMA: {
+            BERKEMBANG: 'Menunjukkan inisiatif untuk mendukung dan memastikan aturan, norma, dan nilai sosial budaya yang berlaku di masyarakat terlaksana dengan baik.',
+            CAKAP: 'Berperan aktif dan menunjukkan inisiatif dalam melaksanakan aturan, norma, dan nilai sosial budaya yang berlaku di masyarakat.',
+            MAHIR: 'Menjadi inisiator dan pemimpin dalam merumuskan dan mengevaluasi aturan, norma, dan nilai sosial budaya untuk kepentingan bersama di masyarakat.'
+          },
+          SMK: {
+            BERKEMBANG: 'Menunjukkan inisiatif untuk mendukung dan memastikan aturan, norma, dan nilai sosial budaya yang berlaku di masyarakat/lingkungan kerja terlaksana dengan baik.',
+            CAKAP: 'Berperan aktif dan menunjukkan inisiatif dalam melaksanakan aturan, norma, dan etika profesional yang berlaku di lingkungan kerja dan masyarakat.',
+            MAHIR: 'Menjadi inisiator dan pemimpin dalam merumuskan dan mengevaluasi aturan, norma, dan etika profesional di lingkungan kerja dan komunitas untuk meningkatkan kualitas hidup bersama.'
+          }
+        }
+      },
+      {
+        kode: 'DPL-2.2',
+        nama: 'Kewargaan Nasional',
+        capaian: {
+          PAUD: {
+            BERKEMBANG: 'Mengenal diri, keluarga, teman, dan aturan yang berlaku di masyarakat dalam kehidupan sehari-hari.',
+            CAKAP: 'Menunjukkan pemahaman tentang diri, keluarga, teman, dan mematuhi aturan yang berlaku di masyarakat dalam kehidupan sehari-hari secara bimbingan.',
+            MAHIR: 'Menunjukkan pemahaman tentang diri, keluarga, teman, dan mematuhi aturan yang berlaku di masyarakat dalam kehidupan sehari-hari dengan mandiri.'
+          },
+          SD: {
+            BERKEMBANG: 'Menunjukkan kesadaran atas aturan, norma, dan nilai sosial budaya yang berlaku di lingkup nasional.',
+            CAKAP: 'Berperilaku sesuai aturan, norma, dan nilai sosial budaya yang berlaku di lingkup nasional dengan bimbingan.',
+            MAHIR: 'Berperilaku sesuai aturan, norma, dan nilai sosial budaya yang berlaku di lingkup nasional secara mandiri.'
+          },
+          SMP: {
+            BERKEMBANG: 'Menunjukkan kesadaran atas aturan, norma, dan nilai sosial budaya yang berlaku di lingkup nasional.',
+            CAKAP: 'Berperilaku sesuai aturan, norma, dan nilai sosial budaya yang berlaku di lingkup nasional secara mandiri.',
+            MAHIR: 'Berperan aktif dan menunjukkan inisiatif dalam melaksanakan aturan, norma, dan nilai sosial budaya yang berlaku di lingkup nasional.'
+          },
+          SMA: {
+            BERKEMBANG: 'Berperan aktif dan menunjukkan inisiatif dalam melaksanakan aturan, norma, dan nilai sosial budaya yang berlaku di lingkup nasional.',
+            CAKAP: 'Berperan aktif dan menunjukkan inisiatif dalam melaksanakan aturan, norma, dan nilai sosial budaya yang berlaku di lingkup nasional dan mulai berkolaborasi dengan pihak di luar organisasi.',
+            MAHIR: 'Menjadi agen perubahan yang aktif menggerakkan pelaksanaan aturan, norma, dan nilai sosial budaya di lingkup nasional dan mampu memengaruhi kebijakan publik.'
+          },
+          SMK: {
+            BERKEMBANG: 'Berperan aktif dan menunjukkan inisiatif dalam melaksanakan aturan, norma, dan nilai sosial budaya yang berlaku di lingkup nasional.',
+            CAKAP: 'Berperan aktif dan menunjukkan inisiatif dalam melaksanakan aturan, norma, dan nilai sosial budaya yang berlaku di lingkup nasional, serta berkolaborasi dengan pihak industri di luar organisasi.',
+            MAHIR: 'Menjadi agen perubahan yang aktif menggerakkan pelaksanaan aturan, norma, dan etika profesional di lingkup nasional dan mampu memberikan rekomendasi kebijakan yang relevan dengan bidang keahliannya.'
+          }
+        }
+      },
+      {
+        kode: 'DPL-2.3',
+        nama: 'Kewargaan Global',
+        capaian: {
+          PAUD: {
+            BERKEMBANG: 'Mengenali keberadaan negara lain.',
+            CAKAP: 'Mengenali keberadaan negara lain di dunia dan simbol-simbolnya dengan bimbingan.',
+            MAHIR: 'Mengenali keberadaan negara lain di dunia dan simbol-simbolnya secara mandiri.'
+          },
+          SD: {
+            BERKEMBANG: 'Mengenali keberadaan negara lain di dunia dan simbol-simbolnya.',
+            CAKAP: 'Mengenal aturan, norma, dan nilai sosial budaya yang berlaku di lingkup global untuk menguatkan wawasan kebangsaan.',
+            MAHIR: 'Berperilaku sesuai aturan, norma, dan nilai sosial budaya yang berlaku di lingkup global dan menghargai keberagamannya dengan tetap menjaga identitas diri dan budaya nasional.'
+          },
+          SMP: {
+            BERKEMBANG: 'Mengenali keberadaan negara lain di dunia dan simbol-simbolnya.',
+            CAKAP: 'Mengenal aturan, norma, dan nilai sosial budaya yang berlaku di lingkup global untuk menguatkan wawasan kebangsaan.',
+            MAHIR: 'Berperilaku sesuai aturan, norma, dan nilai sosial budaya yang berlaku di lingkup global dan menghargai keberagamannya dengan tetap menjaga identitas diri dan budaya nasional.'
+          },
+          SMA: {
+            BERKEMBANG: 'Mengenal aturan, norma, dan nilai sosial budaya yang berlaku di lingkup global untuk menguatkan wawasan kebangsaan.',
+            CAKAP: 'Berperilaku sesuai aturan, norma, dan nilai sosial budaya yang berlaku di lingkup global dan menghargai keberagamannya dengan tetap menjaga identitas diri dan budaya nasional.',
+            MAHIR: 'Menunjukkan komitmen yang kuat terhadap isu-isu global dan mampu berkolaborasi dengan pihak global untuk mencari solusi atas permasalahan dunia, sambil mempromosikan budaya nasional.'
+          },
+          SMK: {
+            BERKEMBANG: 'Mengenal aturan, norma, dan nilai sosial budaya yang berlaku di lingkup global untuk menguatkan wawasan kebangsaan dan profesionalisme.',
+            CAKAP: 'Berperilaku sesuai standar kerja global, norma, dan etika profesional di lingkup global, serta menghargai keberagamannya dengan tetap menjaga identitas diri dan budaya nasional.',
+            MAHIR: 'Menunjukkan komitmen yang kuat terhadap isu-isu dan standar kerja global, mampu berkolaborasi dengan mitra internasional, dan mempromosikan identitas profesional Indonesia di kancah global.'
+          }
+        }
+      }
+    ]
+  },
+  {
+    kode: 'DPL-3',
+    nama: 'Penalaran Kritis',
+    subdimensi: [
+      {
+        kode: 'DPL-3.1',
+        nama: 'Penyampaian Argumentasi',
+        capaian: {
+          PAUD: {
+            BERKEMBANG: 'Menyampaikan pendapat sederhana.',
+            CAKAP: 'Menyampaikan pendapat singkat dengan alasan sederhana.',
+            MAHIR: 'Menyampaikan pendapat singkat secara runtut disertai alasan.'
+          },
+          SD: {
+            BERKEMBANG: 'Menyampaikan argumen sederhana namun belum runtut.',
+            CAKAP: 'Menyampaikan argumen sederhana secara runtut disertai alasan.',
+            MAHIR: 'Menyampaikan argumen secara runtut disertai alasan yang logis.'
+          },
+          SMP: {
+            BERKEMBANG: 'Menyampaikan argumen secara runtut disertai alasan yang logis namun belum didukung data atau bukti yang relevan.',
+            CAKAP: 'Menyampaikan argumen secara runtut disertai alasan yang logis dan didukung data atau bukti yang relevan.',
+            MAHIR: 'Menyampaikan argumen secara kritis, logis, dan persuasif, didukung data atau bukti yang relevan, serta mampu mengantisipasi dan menanggapi sanggahan.'
+          },
+          SMA: {
+            BERKEMBANG: 'Menyampaikan argumen secara kritis, logis, dan persuasif, didukung data atau bukti yang relevan, serta mampu mengantisipasi dan menanggapi sanggahan.',
+            CAKAP: 'Menyampaikan argumen secara komprehensif, logis, dan persuasif, didukung oleh data dan bukti yang sahih, serta mampu bernegosiasi dan mencapai konsensus.',
+            MAHIR: 'Menyampaikan argumen secara sistematis, komprehensif, dan transformatif, mampu merumuskan ulang suatu permasalahan dan mengarahkan diskusi pada solusi inovatif.'
+          },
+          SMK: {
+            BERKEMBANG: 'Menyampaikan argumen secara kritis, logis, dan persuasif, didukung data atau bukti yang relevan, serta mampu mengantisipasi dan menanggapi sanggahan.',
+            CAKAP: 'Menyampaikan argumen secara komprehensif, logis, dan persuasif, didukung oleh data dan bukti teknis yang sahih, serta mampu bernegosiasi untuk solusi teknis.',
+            MAHIR: 'Menyampaikan argumen secara sistematis, komprehensif, dan transformatif, mampu merumuskan ulang suatu permasalahan teknis yang kompleks dan mengarahkan diskusi pada solusi inovatif.'
+          }
+        }
+      },
+      {
+        kode: 'DPL-3.2',
+        nama: 'Pengambilan Keputusan',
+        capaian: {
+          PAUD: {
+            BERKEMBANG: 'Menentukan pilihan dengan mengikuti pilihan teman sebaya.',
+            CAKAP: 'Menentukan pilihan berdasarkan preferensi diri.',
+            MAHIR: 'Menentukan pilihan berdasarkan preferensi diri disertai alasan yang relevan.'
+          },
+          SD: {
+            BERKEMBANG: 'Mengambil keputusan namun belum logis dan belum berdasarkan informasi yang relevan.',
+            CAKAP: 'Mengambil keputusan secara logis berdasarkan informasi yang relevan.',
+            MAHIR: 'Mengambil keputusan secara logis berdasarkan informasi yang relevan secara mandiri.'
+          },
+          SMP: {
+            BERKEMBANG: 'Mengambil keputusan secara logis berdasarkan informasi yang relevan secara mandiri.',
+            CAKAP: 'Mengambil keputusan secara logis, berdasarkan informasi yang relevan, dan mempertimbangkan konsekuensi dari keputusan tersebut.',
+            MAHIR: 'Mengambil keputusan secara kritis dan logis, mempertimbangkan berbagai informasi, dan mampu menjelaskan konsekuensi dari keputusan tersebut pada konteks yang lebih luas.'
+          },
+          SMA: {
+            BERKEMBANG: 'Mengambil keputusan secara kritis dan logis, mempertimbangkan berbagai informasi, dan mampu menjelaskan konsekuensi dari keputusan tersebut pada konteks yang lebih luas.',
+            CAKAP: 'Mengambil keputusan strategis, memitigasi risiko, dan mampu mengomunikasikan dasar pengambilan keputusan kepada berbagai pihak.',
+            MAHIR: 'Mengambil keputusan transformatif di tengah ketidakpastian, menunjukkan visi ke depan, dan mampu memimpin implementasi keputusan yang kompleks.'
+          },
+          SMK: {
+            BERKEMBANG: 'Mengambil keputusan teknis dan logis, mempertimbangkan berbagai informasi, dan mampu menjelaskan konsekuensi dari keputusan tersebut pada operasional kerja.',
+            CAKAP: 'Mengambil keputusan strategis dalam konteks pekerjaan, memitigasi risiko teknis, dan mampu mengomunikasikan dasar pengambilan keputusan kepada tim dan manajemen.',
+            MAHIR: 'Mengambil keputusan transformatif di tengah ketidakpastian industri, menunjukkan visi ke depan, dan mampu memimpin implementasi keputusan yang kompleks di lingkungan kerja.'
+          }
+        }
+      },
+      {
+        kode: 'DPL-3.3',
+        nama: 'Penyelesaian Masalah',
+        capaian: {
+          PAUD: {
+            BERKEMBANG: 'Mencoba menyelesaikan tantangan yang dialami.',
+            CAKAP: 'Menyelesaikan tantangan yang dialami dengan bimbingan.',
+            MAHIR: 'Menyelesaikan tantangan yang dialami dengan tepat.'
+          },
+          SD: {
+            BERKEMBANG: 'Menyelesaikan masalah sederhana dan menghasilkan solusi kurang tepat.',
+            CAKAP: 'Menyelesaikan masalah sederhana dan menghasilkan solusi yang tepat dengan bimbingan.',
+            MAHIR: 'Menyelesaikan masalah sederhana dan menghasilkan solusi yang tepat sesuai dengan konteks.'
+          },
+          SMP: {
+            BERKEMBANG: 'Menyelesaikan masalah sederhana dan menghasilkan solusi yang tepat sesuai dengan konteks.',
+            CAKAP: 'Menganalisis masalah yang kompleks dan menemukan berbagai alternatif solusi yang tepat sesuai dengan konteks.',
+            MAHIR: 'Menganalisis masalah yang kompleks, menemukan dan mengevaluasi berbagai alternatif solusi, serta memilih solusi yang paling efektif dan berkelanjutan.'
+          },
+          SMA: {
+            BERKEMBANG: 'Menganalisis masalah yang kompleks, menemukan dan mengevaluasi berbagai alternatif solusi, serta memilih solusi yang paling efektif dan berkelanjutan.',
+            CAKAP: 'Menganalisis masalah yang sangat kompleks (multidimensi) dan merumuskan solusi yang inovatif, efektif, dan berkelanjutan.',
+            MAHIR: 'Merumuskan, mengimplementasikan, dan mengevaluasi solusi inovatif terhadap masalah-masalah sistemik dan berkelanjutan di tingkat komunitas atau bahkan nasional.'
+          },
+          SMK: {
+            BERKEMBANG: 'Menganalisis masalah teknis yang kompleks, menemukan dan mengevaluasi berbagai alternatif solusi, serta memilih solusi yang paling efektif dan berkelanjutan dalam konteks industri.',
+            CAKAP: 'Menganalisis masalah teknis yang sangat kompleks (multidimensi) dan merumuskan solusi yang inovatif, efektif, dan berkelanjutan untuk meningkatkan efisiensi/kualitas produksi.',
+            MAHIR: 'Merumuskan, mengimplementasikan, dan mengevaluasi solusi inovatif terhadap masalah-masalah sistemik di bidang keahliannya, serta mampu menciptakan standar operasional baru.'
+          }
+        }
+      }
+    ]
+  },
+  {
+    kode: 'DPL-4',
+    nama: 'Kreativitas',
+    subdimensi: [
+      {
+        kode: 'DPL-4.1',
+        nama: 'Gagasan baru',
+        capaian: {
+          PAUD: {
+            BERKEMBANG: 'Menyampaikan gagasan imajinatif non verbal atau verbal sederhana.',
+            CAKAP: 'Menyampaikan gagasan imajinatif sederhana.',
+            MAHIR: 'Mengembangkan gagasan imajinatif.'
+          },
+          SD: {
+            BERKEMBANG: 'Menyampaikan gagasan secara sederhana.',
+            CAKAP: 'Menyampaikan gagasan.',
+            MAHIR: 'Menyampaikan beberapa gagasan sederhana dengan gagasan yang jelas, logis, dan relevan.'
+          },
+          SMP: {
+            BERKEMBANG: 'Menyampaikan gagasan sederhana dengan ide yang jelas, logis, dan relevan.',
+            CAKAP: 'Mengembangkan gagasan secara orisinal dengan ide yang jelas, logis, dan relevan.',
+            MAHIR: 'Mengembangkan dan memadukan beragam gagasan orisinal untuk menciptakan suatu hal baru yang memiliki nilai dan manfaat.'
+          },
+          SMA: {
+            BERKEMBANG: 'Mengembangkan dan memadukan beragam gagasan orisinal untuk menciptakan suatu hal baru yang memiliki nilai dan manfaat.',
+            CAKAP: 'Menciptakan gagasan yang terobosan (breakthrough idea) dengan potensi dampak yang luas dan signifikan.',
+            MAHIR: 'Menciptakan dan mengimplementasikan gagasan transformatif yang menghasilkan perubahan paradigma dan membuka peluang baru.'
+          },
+          SMK: {
+            BERKEMBANG: 'Mengembangkan dan memadukan beragam gagasan orisinal terkait bidang keahliannya untuk menciptakan suatu hal baru yang memiliki nilai dan manfaat di industri.',
+            CAKAP: 'Menciptakan gagasan yang terobosan (breakthrough idea) dengan potensi dampak yang luas dan signifikan di pasar.',
+            MAHIR: 'Menciptakan dan mengimplementasikan gagasan transformatif yang menghasilkan perubahan paradigma dalam praktik industri dan membuka peluang bisnis baru.'
+          }
+        }
+      },
+      {
+        kode: 'DPL-4.2',
+        nama: 'Fleksibilitas berpikir',
+        capaian: {
+          PAUD: {
+            BERKEMBANG: 'Meniru pola dalam menyelesaikan masalah sederhana.',
+            CAKAP: 'Menunjukkan proses berpikir fleksibel dalam menyelesaikan masalah sederhana.',
+            MAHIR: 'Menentukan solusi menyelesaikan masalah sederhana.'
+          },
+          SD: {
+            BERKEMBANG: 'Menemukan solusi sederhana lingkungan kelas dengan bantuan orang dewasa meskipun belum runtut.',
+            CAKAP: 'Menemukan solusi alternatif sederhana dan mengadaptasi berbagai gagasan.',
+            MAHIR: 'Menemukan beberapa solusi dan memberikan umpan balik pada alternatif solusinya.'
+          },
+          SMP: {
+            BERKEMBANG: 'Menemukan solusi alternatif dan memberikan umpan balik pada alternatif solusinya.',
+            CAKAP: 'Menentukan solusi alternatif dan membandingkan solusi alternatif yang paling efektif.',
+            MAHIR: 'Menentukan berbagai solusi alternatif yang efektif dan memberikan umpan balik pada alternatif solusinya.'
+          },
+          SMA: {
+            BERKEMBANG: 'Menentukan berbagai solusi alternatif yang efektif dan memberikan umpan balik pada alternatif solusinya.',
+            CAKAP: 'Mampu mengubah arah dan strategi secara adaptif saat menghadapi hambatan atau perubahan kondisi, serta mengoptimalkan sumber daya.',
+            MAHIR: 'Mampu memimpin tim atau organisasi dalam menghadapi perubahan yang radikal, mendorong budaya eksplorasi, dan mengambil risiko yang diperhitungkan.'
+          },
+          SMK: {
+            BERKEMBANG: 'Menentukan berbagai solusi alternatif yang efektif dan memberikan umpan balik pada alternatif solusinya dalam pekerjaan.',
+            CAKAP: 'Mampu mengubah arah dan strategi teknis secara adaptif saat menghadapi hambatan atau perubahan teknologi, serta mengoptimalkan sumber daya.',
+            MAHIR: 'Mampu memimpin tim dalam menghadapi perubahan teknologi yang radikal, mendorong budaya inovasi, dan mengambil risiko yang diperhitungkan untuk mencapai keunggulan kompetitif.'
+          }
+        }
+      },
+      {
+        kode: 'DPL-4.3',
+        nama: 'Karya',
+        capaian: {
+          PAUD: {
+            BERKEMBANG: 'Menirukan bentuk karya dan/atau tindakan sederhana berdasarkan pikiran dan/atau perasaannya.',
+            CAKAP: 'Mengeksplorasi bentuk/karya dan/atau tindakan berdasarkan pikiran dan/atau perasaannya menggunakan keterampilan motorik halus dan kasar.',
+            MAHIR: 'Mengekspresikan karya dan/atau tindakan sederhana berdasarkan pikiran dan/atau perasaannya menggunakan keterampilan motorik halus dan kasar.'
+          },
+          SD: {
+            BERKEMBANG: 'Membuat tindakan dan/atau karya kreatif sederhana sesuai minat dan kesukaannya.',
+            CAKAP: 'Membuat tindakan dan/atau karya kreatif sederhana dengan berbagai ide yang sesuai minat dan kesukaannya.',
+            MAHIR: 'Membuat tindakan dan/atau karya kreatif dengan berbagai ide yang sesuai minat dan kesukaannya serta karya/tindakan yang dihasilkan bermakna.'
+          },
+          SMP: {
+            BERKEMBANG: 'Membuat tindakan dan/atau karya kreatif dengan berbagai ide yang sesuai minat dan kesukaannya.',
+            CAKAP: 'Menciptakan tindakan dan/atau karya kreatif dengan memadukan berbagai ide yang sesuai minat dan kesukaannya.',
+            MAHIR: 'Menciptakan dan mengembangkan tindakan dan/atau karya kreatif yang unik dan inovatif yang memiliki nilai tambah serta mampu memberikan umpan balik pada karya yang dihasilkan.'
+          },
+          SMA: {
+            BERKEMBANG: 'Menciptakan dan mengembangkan tindakan dan/atau karya kreatif yang unik dan inovatif yang memiliki nilai tambah serta mampu memberikan umpan balik pada karya yang dihasilkan.',
+            CAKAP: 'Merancang dan menghasilkan tindakan dan/atau karya inovatif yang berpotensi menghasilkan solusi baru untuk masalah nyata.',
+            MAHIR: 'Menghasilkan tindakan dan/atau karya transformatif yang menciptakan nilai baru dan memberikan kontribusi signifikan pada perkembangan ilmu pengetahuan, teknologi, seni, atau budaya.'
+          },
+          SMK: {
+            BERKEMBANG: 'Menciptakan dan mengembangkan tindakan dan/atau karya kreatif yang unik dan inovatif yang memiliki nilai tambah serta mampu memberikan umpan balik pada karya yang dihasilkan.',
+            CAKAP: 'Merancang dan menghasilkan produk atau layanan inovatif yang berpotensi menghasilkan solusi baru untuk kebutuhan industri atau pasar.',
+            MAHIR: 'Menghasilkan tindakan dan/atau karya transformatif yang menciptakan nilai baru (misalnya, hak paten, produk start-up) dan memberikan kontribusi signifikan pada perkembangan teknologi atau industri.'
+          }
+        }
+      }
+    ]
+  },
+  {
+    kode: 'DPL-5',
+    nama: 'Kolaborasi',
+    subdimensi: [
+      {
+        kode: 'DPL-5.1',
+        nama: 'Peduli',
+        capaian: {
+          PAUD: {
+            BERKEMBANG: 'Mulai mengenali kepedulian pada kegiatan bermain dan interaksi di lingkungan satuan pendidikan dan keluarga melalui bimbingan guru atau orang tua.',
+            CAKAP: 'Mengenali peduli pada anggota keluarga dalam kegiatan bermain dan interaksi di lingkungan satuan pendidikan dan keluarga melalui bimbingan guru atau orang tua.',
+            MAHIR: 'Menunjukkan kepedulian pada anggota keluarga dalam kegiatan bermain dan interaksi di lingkungan satuan pendidikan dan keluarga melalui bimbingan orang dewasa.'
+          },
+          SD: {
+            BERKEMBANG: 'Mulai menunjukkan kepedulian pada teman sebaya dan anggota keluarga dengan bimbingan guru dan orang tua di lingkungan satuan pendidikan dan keluarga.',
+            CAKAP: 'Menunjukkan kepedulian secara konsisten pada teman sebaya dan anggota keluarga dengan bimbingan guru dan orang tua di lingkungan satuan pendidikan dan keluarga.',
+            MAHIR: 'Menunjukkan inisiatif kepedulian secara konsisten pada teman sebaya dan anggota keluarga di lingkungan satuan pendidikan dan keluarga.'
+          },
+          SMP: {
+            BERKEMBANG: 'Menunjukkan kepedulian secara konsisten pada teman sebaya dan anggota keluarga di lingkungan satuan pendidikan dan keluarga.',
+            CAKAP: 'Menunjukkan inisiatif kepedulian secara konsisten pada teman sebaya dan anggota keluarga di lingkungan satuan pendidikan dan keluarga.',
+            MAHIR: 'Menunjukkan inisiatif dan menjadi teladan dalam kepedulian sosial di lingkungan sekolah dan masyarakat.'
+          },
+          SMA: {
+            BERKEMBANG: 'Menunjukkan inisiatif dan menjadi teladan dalam kepedulian sosial di lingkungan sekolah dan masyarakat.',
+            CAKAP: 'Mengorganisir dan memimpin inisiatif kepedulian sosial yang melibatkan berbagai pihak di komunitas.',
+            MAHIR: 'Menjadi agen advokasi dan pemimpin yang menggerakkan aksi kepedulian sosial yang berkelanjutan pada isu-isu kemanusiaan dan sosial yang lebih luas.'
+          },
+          SMK: {
+            BERKEMBANG: 'Menunjukkan inisiatif dan menjadi teladan dalam kepedulian sosial di lingkungan sekolah dan masyarakat.',
+            CAKAP: 'Mengorganisir dan memimpin inisiatif kepedulian sosial yang melibatkan berbagai pihak di komunitas, berorientasi pada pemberdayaan masyarakat (misalnya, pelatihan kejuruan).',
+            MAHIR: 'Menjadi agen advokasi dan pemimpin yang menggerakkan aksi kepedulian sosial yang berkelanjutan pada isu-isu kemanusiaan dan sosial yang lebih luas.'
+          }
+        }
+      },
+      {
+        kode: 'DPL-5.2',
+        nama: 'Berbagi',
+        capaian: {
+          PAUD: {
+            BERKEMBANG: 'Mulai mengenali orang lain pada kegiatan bermain dan interaksi di lingkungan satuan pendidikan dan keluarga melalui bimbingan guru atau orang tua.',
+            CAKAP: 'Berbagi dengan anggota keluarga dalam kegiatan bermain dan interaksi di lingkungan satuan pendidikan dan keluarga melalui bimbingan guru atau orang tua.',
+            MAHIR: 'Berbagi dengan teman sebaya dan anggota keluarga dalam kegiatan bermain dan interaksi di lingkungan satuan pendidikan dan keluarga melalui bimbingan guru atau orang tua.'
+          },
+          SD: {
+            BERKEMBANG: 'Mulai berbagi hal yang dianggap penting dan berharga kepada teman sebaya dan anggota keluarga dengan bimbingan guru dan orang tua.',
+            CAKAP: 'Berbagi hal yang dianggap penting dan berharga kepada teman sebaya dan anggota keluarga dengan bimbingan guru dan orang tua.',
+            MAHIR: 'Menunjukkan inisiatif untuk berbagi hal yang dianggap penting dan berharga kepada teman sebaya atau anggota keluarga.'
+          },
+          SMP: {
+            BERKEMBANG: 'Berbagi hal yang dianggap penting dan berharga kepada teman sebaya atau anggota keluarga.',
+            CAKAP: 'Menunjukkan inisiatif untuk berbagi hal yang dianggap penting dan berharga kepada teman sebaya atau anggota keluarga.',
+            MAHIR: 'Menunjukkan inisiatif dan menjadi teladan dalam praktik berbagi hal yang penting dan berharga di lingkungan sekolah dan masyarakat.'
+          },
+          SMA: {
+            BERKEMBANG: 'Menunjukkan inisiatif dan menjadi teladan dalam praktik berbagi hal yang penting dan berharga di lingkungan sekolah dan masyarakat.',
+            CAKAP: 'Mengorganisir dan memimpin inisiatif berbagi sumber daya, pengetahuan, dan keterampilan untuk memberdayakan orang lain.',
+            MAHIR: 'Menjadi pemimpin yang membangun sistem dan budaya berbagi secara berkelanjutan di komunitas dan jaringan yang lebih luas.'
+          },
+          SMK: {
+            BERKEMBANG: 'Menunjukkan inisiatif dan menjadi teladan dalam praktik berbagi hal yang penting dan berharga di lingkungan sekolah dan masyarakat.',
+            CAKAP: 'Mengorganisir dan memimpin inisiatif berbagi sumber daya, pengetahuan, dan keterampilan teknis untuk memberdayakan rekan kerja atau komunitas.',
+            MAHIR: 'Menjadi pemimpin yang membangun sistem dan budaya berbagi pengetahuan dan praktik terbaik (best practices) secara berkelanjutan di komunitas profesional.'
+          }
+        }
+      },
+      {
+        kode: 'DPL-5.3',
+        nama: 'Kerja sama',
+        capaian: {
+          PAUD: {
+            BERKEMBANG: 'Mulai mengenali perilaku kerja sama orang lain pada kegiatan bermain dan interaksi di lingkungan satuan pendidikan dan keluarga melalui bimbingan guru atau orang tua.',
+            CAKAP: 'Menerapkan perilaku kerja sama orang lain pada kegiatan bermain dan interaksi di lingkungan satuan pendidikan dan keluarga melalui bimbingan guru atau orang tua.',
+            MAHIR: 'Menerapkan perilaku kerja sama dengan teman sebaya dan anggota keluarga dalam kegiatan bermain dan interaksi di lingkungan satuan pendidikan dan keluarga melalui bimbingan guru atau orang tua.'
+          },
+          SD: {
+            BERKEMBANG: 'Mulai bekerjasama dengan teman sebaya dan anggota keluarga dengan bimbingan guru dan orang tua di lingkungan satuan pendidikan dan keluarga.',
+            CAKAP: 'Bekerjasama dengan teman sebaya dan anggota keluarga dengan bimbingan guru dan orang tua di lingkungan satuan pendidikan dan keluarga.',
+            MAHIR: 'Menunjukkan inisiatif untuk bekerjasama dengan teman sebaya dan anggota keluarga di lingkungan satuan pendidikan dan keluarga.'
+          },
+          SMP: {
+            BERKEMBANG: 'Bekerja sama dengan teman sebaya dan anggota keluarga di lingkungan satuan pendidikan dan keluarga.',
+            CAKAP: 'Menunjukkan inisiatif untuk bekerjasama dengan teman sebaya dan anggota keluarga di lingkungan satuan pendidikan dan keluarga.',
+            MAHIR: 'Menunjukkan inisiatif dan menjadi teladan dalam membangun kerja sama yang efektif dan produktif di lingkungan sekolah dan masyarakat.'
+          },
+          SMA: {
+            BERKEMBANG: 'Menunjukkan inisiatif dan menjadi teladan dalam membangun kerja sama yang efektif dan produktif di lingkungan sekolah dan masyarakat.',
+            CAKAP: 'Membangun dan memimpin tim kolaboratif yang beragam untuk mencapai tujuan bersama yang kompleks.',
+            MAHIR: 'Menjadi pemimpin yang mampu membangun kemitraan strategis lintas sektor untuk menyelesaikan masalah sosial, ekonomi, atau lingkungan yang kompleks.'
+          },
+          SMK: {
+            BERKEMBANG: 'Menunjukkan inisiatif dan menjadi teladan dalam membangun kerja sama tim yang efektif dan produktif di lingkungan kerja.',
+            CAKAP: 'Membangun dan memimpin tim kerja yang beragam (multidisiplin) untuk mencapai tujuan teknis dan bisnis yang kompleks.',
+            MAHIR: 'Menjadi pemimpin yang mampu membangun kemitraan strategis lintas sektor (pendidikan-industri-pemerintah) untuk menyelesaikan masalah kompleks dan memajukan sektor industri.'
+          }
+        }
+      }
+    ]
+  },
+  {
+    kode: 'DPL-6',
+    nama: 'Kemandirian',
+    subdimensi: [
+      {
+        kode: 'DPL-6.1',
+        nama: 'Bertanggung Jawab',
+        capaian: {
+          PAUD: {
+            BERKEMBANG: 'Menyelesaikan tugas yang diberikan oleh guru dengan bimbingan penuh.',
+            CAKAP: 'Menyelesaikan tugas yang diberikan oleh guru dengan bimbingan minimal.',
+            MAHIR: 'Menyelesaikan tugas yang diberikan dengan bimbingan minimal.'
+          },
+          SD: {
+            BERKEMBANG: 'Melakukan upaya mencapai tujuan sesuai arahan.',
+            CAKAP: 'Berlatih menetapkan tujuan pembelajaran untuk dirinya.',
+            MAHIR: 'Berlatih mencapai tujuan pembelajaran yang telah ditentukan sendiri secara tepat waktu.'
+          },
+          SMP: {
+            BERKEMBANG: 'Mencapai tujuan pembelajaran yang telah ditentukan sendiri secara tepat waktu.',
+            CAKAP: 'Menetapkan tujuan pembelajaran secara mandiri dan berusaha mencapainya secara konsisten.',
+            MAHIR: 'Menetapkan tujuan pembelajaran yang menantang, mengelola waktu dan sumber daya secara efektif, dan bertanggung jawab penuh atas hasilnya.'
+          },
+          SMA: {
+            BERKEMBANG: 'Menetapkan tujuan pembelajaran secara mandiri dan berusaha mencapainya secara konsisten.',
+            CAKAP: 'Menetapkan tujuan pribadi dan profesional yang ambisius, serta secara proaktif mencari cara untuk mengatasi hambatan dalam mencapainya.',
+            MAHIR: 'Menunjukkan kemandirian tertinggi dengan merumuskan visi jangka panjang, mengambil kepemilikan penuh atas hasil, dan menjadi teladan bagi orang lain.'
+          },
+          SMK: {
+            BERKEMBANG: 'Menetapkan tujuan pembelajaran dan proyek kerja secara mandiri dan berusaha mencapainya secara konsisten.',
+            CAKAP: 'Menetapkan tujuan pribadi dan profesional yang ambisius, serta secara proaktif mencari cara untuk mengatasi hambatan dalam mencapainya.',
+            MAHIR: 'Menunjukkan kemandirian tertinggi dengan merumuskan visi karier jangka panjang, mengambil kepemilikan penuh atas hasil kerja, dan menjadi teladan profesional.'
+          }
+        }
+      },
+      {
+        kode: 'DPL-6.2',
+        nama: 'Kepemimpinan',
+        capaian: {
+          PAUD: {
+            BERKEMBANG: 'Menjalankan peran yang diberikan dalam konteks bermain dengan bermakna sesuai arahan.',
+            CAKAP: 'Menjalankan peran yang diberikan dalam konteks bermain dengan bermakna secara minimal.',
+            MAHIR: 'Menjalankan peran yang diberikan dalam konteks bermain dengan bermakna secara otonom.'
+          },
+          SD: {
+            BERKEMBANG: 'Menjalankan peran yang diberikan dalam konteks pembelajaran sesuai arahan.',
+            CAKAP: 'Menjalankan peran yang diberikan dalam konteks pembelajaran dengan arahan minimal.',
+            MAHIR: 'Berinisiatif untuk menjalankan peran pembelajaran secara otonom.'
+          },
+          SMP: {
+            BERKEMBANG: 'Berinisiatif untuk menjalankan peran pembelajaran secara otonom.',
+            CAKAP: 'Menjalankan peran kepemimpinan dalam konteks pembelajaran secara otonom.',
+            MAHIR: 'Memimpin dan menginspirasi teman sebaya dalam kegiatan pembelajaran dengan mengambil inisiatif dan membuat keputusan yang tepat.'
+          },
+          SMA: {
+            BERKEMBANG: 'Menjalankan peran kepemimpinan dalam konteks pembelajaran secara otonom.',
+            CAKAP: 'Memimpin dan menginspirasi teman sebaya dalam kegiatan pembelajaran dengan mengambil inisiatif dan membuat keputusan yang tepat.',
+            MAHIR: 'Memimpin tim atau proyek secara mandiri, mendelegasikan tugas, dan bertanggung jawab penuh atas keberhasilan kolektif.'
+          },
+          SMK: {
+            BERKEMBANG: 'Menjalankan peran kepemimpinan dalam konteks proyek kejuruan secara otonom.',
+            CAKAP: 'Memimpin dan menginspirasi rekan kerja dalam proyek dengan mengambil inisiatif dan membuat keputusan yang tepat.',
+            MAHIR: 'Memimpin tim atau proyek secara mandiri, mendelegasikan tugas, dan bertanggung jawab penuh atas keberhasilan kolektif dan kualitas teknis pekerjaan.'
+          }
+        }
+      },
+      {
+        kode: 'DPL-6.3',
+        nama: 'Pengembangan Diri',
+        capaian: {
+          PAUD: {
+            BERKEMBANG: 'Mengikuti arahan atau mencontoh hal baru dari guru maupun teman sebaya saat bermain.',
+            CAKAP: 'Mencoba hal baru dari guru untuk memperbaiki saat bermain atau kegiatan secara mandiri.',
+            MAHIR: 'Mahir memperbaiki hal baru secara mandiri.'
+          },
+          SD: {
+            BERKEMBANG: 'Mengenal minat dan potensi diri dengan bimbingan penuh.',
+            CAKAP: 'Mengenal minat dan potensi diri serta mengeksplorasi berbagai kegiatan pengembangan diri dengan bimbingan minimal.',
+            MAHIR: 'Mengenal minat dan potensi diri serta mengeksplorasi berbagai kegiatan pengembangan diri secara mandiri.'
+          },
+          SMP: {
+            BERKEMBANG: 'Mengenal minat dan potensi diri dan mengeksplorasi berbagai kegiatan pengembangan diri secara mandiri.',
+            CAKAP: 'Merencanakan dan melaksanakan kegiatan pengembangan diri secara mandiri dan berkelanjutan untuk meningkatkan kompetensinya.',
+            MAHIR: 'Merencanakan, melaksanakan, dan mengevaluasi kegiatan pengembangan diri secara mandiri dan berkelanjutan untuk meningkatkan kompetensinya.'
+          },
+          SMA: {
+            BERKEMBANG: 'Merencanakan dan melaksanakan kegiatan pengembangan diri secara mandiri dan berkelanjutan untuk meningkatkan kompetensinya.',
+            CAKAP: 'Merencanakan, melaksanakan, dan mengevaluasi kegiatan pengembangan diri secara mandiri dan berkelanjutan untuk menghadapi perubahan global.',
+            MAHIR: 'Menjadi pembelajar seumur hidup yang proaktif, mencari tantangan baru, dan secara strategis mengembangkan kompetensi diri untuk menghadapi perubahan global.'
+          },
+          SMK: {
+            BERKEMBANG: 'Merencanakan dan melaksanakan kegiatan pengembangan diri secara mandiri, khususnya dalam aspek keterampilan teknis (hard skills).',
+            CAKAP: 'Merencanakan, melaksanakan, dan mengevaluasi kegiatan pengembangan diri secara mandiri dan berkelanjutan untuk meningkatkan kompetensi teknis dan profesional.',
+            MAHIR: 'Menjadi pembelajar seumur hidup yang proaktif, mencari tantangan baru, dan secara strategis mengembangkan kompetensi diri untuk menghadapi disrupsi teknologi dan perubahan industri.'
+          }
+        }
+      }
+    ]
+  },
+  {
+    kode: 'DPL-7',
+    nama: 'Kesehatan',
+    subdimensi: [
+      {
+        kode: 'DPL-7.1',
+        nama: 'Hidup bersih dan sehat',
+        capaian: {
+          PAUD: {
+            BERKEMBANG: 'Mengenal hidup bersih dan sehat dengan mencuci tangan pakai sabun dengan air mengalir.',
+            CAKAP: 'Membiasakan hidup bersih dan sehat dengan mencuci tangan pakai sabun dengan air mengalir, menggosok gigi, mandi teratur, dan mengonsumsi makanan sehat bergizi seimbang.',
+            MAHIR: 'Mengingatkan orang lain untuk membiasakan diri hidup bersih dengan mencuci tangan pakai sabun, menggosok gigi, mandi teratur, dengan air mengalir.'
+          },
+          SD: {
+            BERKEMBANG: 'Berperilaku hidup bersih dan sehat dengan memperhatikan kebersihan diri perlu bimbingan.',
+            CAKAP: 'Berperilaku hidup bersih dan sehat dengan memperhatikan dan menjaga kebersihan diri dengan bimbingan minimal.',
+            MAHIR: 'Mengajak orang bersama-sama berperilaku hidup bersih dan sehat dengan memperhatikan dan menjaga kebersihan diri secara otonom dan teratur.'
+          },
+          SMP: {
+            BERKEMBANG: 'Mengajak orang bersama-sama berperilaku hidup bersih dan sehat dengan memperhatikan dan menjaga kebersihan diri secara otonom dan teratur.',
+            CAKAP: 'Mengajak orang bersama-sama untuk mempraktikkan hidup bersih dan sehat.',
+            MAHIR: 'Menjadi teladan dan mengambil inisiatif untuk mengkampanyekan praktik hidup bersih dan sehat di lingkungan sekolah dan masyarakat.'
+          },
+          SMA: {
+            BERKEMBANG: 'Menjadi teladan dan mengambil inisiatif untuk mengkampanyekan praktik hidup bersih dan sehat di lingkungan sekolah dan masyarakat.',
+            CAKAP: 'Menjadi advokat dan pemimpin yang menggerakkan kampanye hidup bersih dan sehat dengan dampak yang lebih luas.',
+            MAHIR: 'Menjadi perumus kebijakan atau program yang mempromosikan gaya hidup bersih dan sehat yang berkelanjutan di komunitas.'
+          },
+          SMK: {
+            BERKEMBANG: 'Menjadi teladan dan mengambil inisiatif untuk mengkampanyekan praktik hidup bersih dan sehat, termasuk kepatuhan terhadap standar K3 di lingkungan sekolah dan tempat praktik.',
+            CAKAP: 'Menjadi advokat dan pemimpin yang menggerakkan kampanye hidup bersih, sehat, dan standar K3 dengan dampak yang lebih luas di komunitas profesional dan industri.',
+            MAHIR: 'Menjadi perumus kebijakan atau program yang mempromosikan gaya hidup bersih, sehat, dan standar K3 yang berkelanjutan di komunitas profesional dan industri.'
+          }
+        }
+      },
+      {
+        kode: 'DPL-7.2',
+        nama: 'Kebugaran',
+        capaian: {
+          PAUD: {
+            BERKEMBANG: 'Berkenan mencoba melakukan kebugaran dengan bimbingan.',
+            CAKAP: 'Mengenali dan membiasakan diri berolahraga, tidur teratur, menerapkan pola makan sehat dan bergizi seimbang, dan mengendalikan emosi dengan bimbingan.',
+            MAHIR: 'Mengajak teman sebaya agar menjaga kebugaran, kesehatan fisik, dan kesehatan mental dengan berolahraga secara teratur, tidur teratur, menerapkan pola makan sehat dan bergizi seimbang, dan mengendalikan emosi dengan bimbingan.'
+          },
+          SD: {
+            BERKEMBANG: 'Mengenali berperilaku sehat fisik dan mental, menjaga kebugaran dengan berolahraga secara teratur, tidur teratur, menerapkan pola makan sehat dan bergizi seimbang serta mengendalikan emosi dengan bimbingan penuh.',
+            CAKAP: 'Berperilaku sehat secara teratur, berolahraga secara teratur, menerapkan pola makan sehat dan bergizi seimbang, serta mengendalikan emosi dengan bimbingan minimal.',
+            MAHIR: 'Menjaga kebugaran secara fisik dan mental, menjaga kebugaran dengan berolahraga secara teratur, menerapkan pola makan sehat dan bergizi seimbang, serta mengendalikan emosi dengan bimbingan minimal.'
+          },
+          SMP: {
+            BERKEMBANG: 'Menjaga kebugaran secara fisik dan mental, menjaga kebugaran dengan berolahraga secara teratur, menerapkan pola makan sehat dan bergizi seimbang, serta mengendalikan emosi dengan bimbingan.',
+            CAKAP: 'Menjaga kebugaran secara fisik dan mental, menjaga kebugaran dengan berolahraga secara teratur, menerapkan pola makan sehat dan bergizi seimbang, serta mampu mengendalikan emosi secara mandiri.',
+            MAHIR: 'Menjadi teladan dan aktif mengajak teman sebaya untuk menjaga kebugaran secara fisik dan mental, serta mengendalikan emosi dalam berbagai situasi.'
+          },
+          SMA: {
+            BERKEMBANG: 'Menjaga kebugaran secara fisik dan mental, menjaga kebugaran dengan berolahraga secara teratur, menerapkan pola makan sehat dan bergizi seimbang, serta mampu mengendalikan emosi secara mandiri.',
+            CAKAP: 'Menjadi teladan dan aktif mengajak teman sebaya untuk menjaga kebugaran secara fisik dan mental, serta mengendalikan emosi dalam berbagai situasi.',
+            MAHIR: 'Menjadi wellness leader yang mampu mengidentifikasi kebutuhan kesehatan fisik dan mental komunitas serta merancang intervensi yang efektif.'
+          },
+          SMK: {
+            BERKEMBANG: 'Menjaga kebugaran secara fisik dan mental, menjaga kebugaran dengan berolahraga secara teratur, menerapkan pola makan sehat dan bergizi seimbang, serta mampu mengendalikan emosi secara mandiri.',
+            CAKAP: 'Menjadi teladan dan aktif mengajak rekan kerja untuk menjaga kebugaran secara fisik dan mental, serta mengendalikan emosi dalam situasi kerja yang menantang.',
+            MAHIR: 'Menjadi wellness leader yang mampu mengidentifikasi kebutuhan kesehatan fisik dan mental tim kerja serta merancang program intervensi yang efektif untuk pencegahan stres kerja.'
+          }
+        }
+      },
+      {
+        kode: 'DPL-7.3',
+        nama: 'Kesehatan lingkungan',
+        capaian: {
+          PAUD: {
+            BERKEMBANG: 'Mengenal pentingnya peningkatan kebersihan lingkungan rumah dan sekolah dengan bimbingan penuh.',
+            CAKAP: 'Ikut meningkatkan kebersihan lingkungan rumah dan sekolah dengan bimbingan.',
+            MAHIR: 'Mengajak teman sebaya untuk meningkatkan kesehatan lingkungan rumah dan sekolah.'
+          },
+          SD: {
+            BERKEMBANG: 'Berperan aktif meningkatkan kesehatan lingkungan rumah dan sekolah dengan bimbingan penuh.',
+            CAKAP: 'Berperan aktif meningkatkan kesehatan lingkungan rumah dan sekolah dengan bimbingan minimal.',
+            MAHIR: 'Mengajak teman sebaya untuk meningkatkan kesehatan lingkungan rumah dan sekolah.'
+          },
+          SMP: {
+            BERKEMBANG: 'Mengajak teman sebaya untuk meningkatkan kesehatan lingkungan rumah dan sekolah.',
+            CAKAP: 'Menunjukkan inisiatif untuk meningkatkan kesehatan lingkungan rumah dan sekolah.',
+            MAHIR: 'Menjadi pelopor dan mengorganisir kegiatan untuk meningkatkan kesehatan lingkungan rumah dan sekolah.'
+          },
+          SMA: {
+            BERKEMBANG: 'Menjadi pelopor dan mengorganisir kegiatan untuk meningkatkan kesehatan lingkungan rumah dan sekolah.',
+            CAKAP: 'Menjadi inisiator dan pemimpin proyek untuk peningkatan kesehatan lingkungan di komunitas.',
+            MAHIR: 'Menjadi advokat dan pemimpin yang memengaruhi kebijakan atau program untuk meningkatkan kesehatan lingkungan di tingkat yang lebih luas (misalnya, kota atau kabupaten).'
+          },
+          SMK: {
+            BERKEMBANG: 'Menjadi pelopor dan mengorganisir kegiatan untuk meningkatkan kesehatan lingkungan rumah dan sekolah.',
+            CAKAP: 'Menjadi inisiator dan pemimpin proyek untuk peningkatan kesehatan lingkungan di komunitas dan tempat praktik.',
+            MAHIR: 'Menjadi advokat dan pemimpin yang memengaruhi kebijakan atau program untuk meningkatkan kesehatan lingkungan di tingkat yang lebih luas (misalnya, kota atau kabupaten).'
+          }
+        }
+      }
+    ]
+  },
+  {
+    kode: 'DPL-8',
+    nama: 'Komunikasi',
+    subdimensi: [
+      {
+        kode: 'DPL-8.1',
+        nama: 'Menyimak',
+        capaian: {
+          PAUD: {
+            BERKEMBANG: 'Mendengarkan secara aktif sejumlah teks lisan yang singkat yang dipilih untuk mendapatkan informasi.',
+            CAKAP: 'Mendengarkan secara aktif sejumlah teks lisan yang singkat yang dipilih untuk mendapatkan informasi eksplisit dan implisit.',
+            MAHIR: 'Mendengarkan secara aktif sejumlah teks lisan yang singkat yang dipilih untuk mendapatkan informasi eksplisit dan implisit.'
+          },
+          SD: {
+            BERKEMBANG: 'Mendengarkan secara aktif sejumlah teks lisan sederhana.',
+            CAKAP: 'Mendengarkan secara aktif sejumlah teks lisan sederhana.',
+            MAHIR: 'Mendengarkan secara aktif sejumlah teks lisan sederhana.'
+          },
+          SMP: {
+            BERKEMBANG: 'Mendengarkan secara aktif sejumlah teks lisan yang dipilih untuk mendapatkan informasi eksplisit dan implisit.',
+            CAKAP: 'Mendengarkan secara aktif sejumlah teks lisan yang dipilih untuk mendapatkan informasi eksplisit dan implisit.',
+            MAHIR: 'Mendengarkan secara aktif sejumlah teks lisan kompleks untuk mendapatkan informasi eksplisit dan implisit.'
+          },
+          SMA: {
+            BERKEMBANG: 'Mendengarkan secara aktif sejumlah teks lisan kompleks untuk mendapatkan informasi eksplisit dan implisit.',
+            CAKAP: 'Menganalisis dan mengevaluasi informasi dari berbagai sumber lisan yang kompleks dan beragam, serta mampu mengidentifikasi bias dan asumsi.',
+            MAHIR: 'Menginterpretasikan informasi lisan yang ambigu dan kompleks dari berbagai konteks, dan menggunakannya untuk merumuskan pandangan baru atau solusi.'
+          },
+          SMK: {
+            BERKEMBANG: 'Mendengarkan secara aktif sejumlah teks lisan kompleks untuk mendapatkan informasi eksplisit dan implisit.',
+            CAKAP: 'Menganalisis dan mengevaluasi informasi dari berbagai sumber lisan (misalnya, instruksi teknis, briefing proyek) yang kompleks dan beragam, serta mampu mengidentifikasi bias dan asumsi, khususnya yang berkaitan dengan informasi teknis.',
+            MAHIR: 'Menginterpretasikan informasi lisan yang ambigu dan kompleks dari berbagai konteks (misalnya, permintaan klien, spesifikasi teknis) dan menggunakannya untuk merumuskan pandangan baru atau solusi.'
+          }
+        }
+      },
+      {
+        kode: 'DPL-8.2',
+        nama: 'Berbicara',
+        capaian: {
+          PAUD: {
+            BERKEMBANG: 'Menyampaikan, menggali, dan menanggapi secara lisan berbagai jenis informasi melalui teks lisan sederhana namun belum lancar.',
+            CAKAP: 'Menyampaikan, menggali, dan menanggapi secara lisan berbagai jenis informasi melalui teks lisan untuk mendapatkan informasi eksplisit dan memberikan tanggapan sederhana.',
+            MAHIR: 'Menyampaikan, menggali, dan menanggapi secara lisan berbagai jenis informasi melalui teks lisan untuk mendapatkan informasi eksplisit dan memberikan tanggapan sederhana dan kritis.'
+          },
+          SD: {
+            BERKEMBANG: 'Menyampaikan, menggali, dan menanggapi secara lisan berbagai jenis informasi melalui teks lisan singkat dan sederhana secara cukup tepat, lancar, dan efektif.',
+            CAKAP: 'Menyampaikan, menggali, dan menanggapi secara lisan berbagai jenis informasi melalui teks lisan singkat dan sederhana secara lancar, dan efektif.',
+            MAHIR: 'Menyampaikan, menggali, dan menanggapi secara lisan berbagai jenis informasi melalui teks lisan yang dipilih untuk mendapatkan informasi eksplisit dan implisit.'
+          },
+          SMP: {
+            BERKEMBANG: 'Menyampaikan, menggali, dan menanggapi secara lisan berbagai jenis informasi melalui teks lisan sederhana secara cukup tepat, lancar, dan efektif.',
+            CAKAP: 'Menyampaikan, menggali, dan menanggapi secara lisan berbagai jenis informasi melalui teks lisan yang dipilih untuk mendapatkan informasi eksplisit dan implisit dan memberikan tanggapan sederhana dan kritis.',
+            MAHIR: 'Menyampaikan, menggali, dan menanggapi secara lisan berbagai jenis informasi melalui teks lisan yang dipilih untuk mendapatkan informasi eksplisit dan implisit dan memberikan tanggapan secara kritis dan mendalam.'
+          },
+          SMA: {
+            BERKEMBANG: 'Menyampaikan, menggali, dan menanggapi secara lisan berbagai jenis informasi melalui teks lisan yang dipilih secara kritis dan mendalam.',
+            CAKAP: 'Menyampaikan, menggali, dan menanggapi secara lisan berbagai jenis informasi yang kompleks secara kritis, lancar, dan persuasif.',
+            MAHIR: 'Bernegosiasi dan menyampaikan presentasi yang efektif dan persuasif di hadapan audiens yang beragam.'
+          },
+          SMK: {
+            BERKEMBANG: 'Menyampaikan, menggali, dan menanggapi secara lisan berbagai jenis informasi melalui teks lisan yang dipilih untuk mendapatkan informasi eksplisit dan implisit serta mampu menganalisis dan memberikan tanggapan secara kritis dan mendalam.',
+            CAKAP: 'Menyampaikan, menggali, dan menanggapi secara lisan berbagai jenis informasi teknis dan profesional yang kompleks secara kritis, lancar, dan persuasif.',
+            MAHIR: 'Bernegosiasi dan menyampaikan presentasi teknis yang efektif dan persuasif di hadapan audiens yang beragam (klien, atasan, investor).'
+          }
+        }
+      },
+      {
+        kode: 'DPL-8.3',
+        nama: 'Membaca',
+        capaian: {
+          PAUD: {
+            BERKEMBANG: 'Belum ada pada jenjang PAUD.',
+            CAKAP: 'Belum ada pada jenjang PAUD.',
+            MAHIR: 'Belum ada pada jenjang PAUD.'
+          },
+          SD: {
+            BERKEMBANG: 'Membaca secara aktif sejumlah teks yang dipilih untuk mendapatkan informasi eksplisit dan implisit.',
+            CAKAP: 'Membaca secara aktif sejumlah teks yang dipilih untuk mendapatkan informasi eksplisit dan implisit dan memberikan tanggapan sederhana dan kritis.',
+            MAHIR: 'Membaca secara aktif sejumlah teks yang dipilih untuk mendapatkan informasi eksplisit dan implisit dan memberikan tanggapan sederhana dan kritis.'
+          },
+          SMP: {
+            BERKEMBANG: 'Membaca secara aktif sejumlah teks yang dipilih untuk mendapatkan informasi eksplisit dan implisit dan memberikan tanggapan sederhana dan kritis.',
+            CAKAP: 'Membaca secara aktif sejumlah teks yang dipilih untuk mendapatkan informasi eksplisit dan implisit dan memberikan tanggapan secara kritis dan mendalam.',
+            MAHIR: 'Membaca secara aktif sejumlah teks yang kompleks untuk mendapatkan informasi eksplisit dan implisit serta mampu menganalisis dan memberikan tanggapan secara kritis dan mendalam.'
+          },
+          SMA: {
+            BERKEMBANG: 'Membaca secara aktif sejumlah teks yang kompleks untuk mendapatkan informasi eksplisit dan implisit serta mampu menganalisis dan memberikan tanggapan secara kritis dan mendalam.',
+            CAKAP: 'Menganalisis dan mengevaluasi informasi dari berbagai sumber tertulis yang kompleks dan beragam, serta mampu menganalisis dan memberikan tanggapan secara kritis dan mendalam.',
+            MAHIR: 'Menginterpretasikan informasi tertulis yang ambigu dan kompleks dari berbagai konteks, dan menggunakannya untuk merumuskan pandangan baru atau solusi.'
+          },
+          SMK: {
+            BERKEMBANG: 'Membaca secara aktif sejumlah teks yang kompleks (misalnya, manual, spesifikasi, kontrak) untuk mendapatkan informasi eksplisit dan implisit serta mampu menganalisis dan memberikan tanggapan secara kritis dan mendalam.',
+            CAKAP: 'Menganalisis dan mengevaluasi informasi dari berbagai sumber tertulis yang kompleks dan beragam, serta mampu menganalisis dan memberikan tanggapan secara kritis dan mendalam.',
+            MAHIR: 'Menginterpretasikan informasi tertulis yang ambigu dan kompleks dari berbagai konteks, dan menggunakannya untuk merumuskan pandangan baru atau solusi.'
+          }
+        }
+      },
+      {
+        kode: 'DPL-8.4',
+        nama: 'Menulis',
+        capaian: {
+          PAUD: {
+            BERKEMBANG: 'Belum ada pada jenjang PAUD.',
+            CAKAP: 'Belum ada pada jenjang PAUD.',
+            MAHIR: 'Belum ada pada jenjang PAUD.'
+          },
+          SD: {
+            BERKEMBANG: 'Menyampaikan, menggali, menanggapi secara lisan/tertulis berbagai jenis informasi melalui teks tertulis sederhana namun belum tepat dan lancar.',
+            CAKAP: 'Menyampaikan, menggali, menanggapi berbagai jenis informasi melalui teks tertulis sederhana secara cukup tepat, lancar, dan efektif.',
+            MAHIR: 'Menyampaikan, menggali, menanggapi berbagai jenis informasi melalui teks tertulis sederhana secara lancar, dan efektif.'
+          },
+          SMP: {
+            BERKEMBANG: 'Menyampaikan, menggali, menanggapi berbagai jenis informasi melalui teks tertulis yang dipilih untuk mendapatkan informasi eksplisit dan implisit dan memberikan tanggapan sederhana dan kritis.',
+            CAKAP: 'Menyampaikan, menggali, menanggapi berbagai jenis informasi melalui teks tertulis yang dipilih secara kritis dan mendalam.',
+            MAHIR: 'Menyampaikan, menggali, menanggapi berbagai jenis informasi yang kompleks melalui teks tertulis secara kritis, lancar, dan efektif.'
+          },
+          SMA: {
+            BERKEMBANG: 'Menyampaikan, menggali, menanggapi berbagai jenis informasi yang kompleks melalui teks tertulis secara kritis, lancar, dan efektif.',
+            CAKAP: 'Merumuskan dan menyajikan laporan, proposal, atau karya tulis ilmiah yang kompleks secara jelas, logis, dan persuasif.',
+            MAHIR: 'Menghasilkan karya tulis (misalnya, esai, laporan riset, atau naskah kebijakan) yang inovatif dan memiliki otoritas untuk memengaruhi pemikiran dan kebijakan publik.'
+          },
+          SMK: {
+            BERKEMBANG: 'Menyampaikan, menggali, menanggapi berbagai jenis informasi teknis dan profesional yang kompleks melalui teks tertulis secara kritis, lancar, dan efektif.',
+            CAKAP: 'Merumuskan dan menyajikan laporan teknis, proposal proyek, atau dokumentasi standar operasional yang kompleks secara jelas, logis, dan persuasif.',
+            MAHIR: 'Menghasilkan karya tulis (misalnya, esai, laporan riset, atau naskah kebijakan) yang inovatif dan memiliki otoritas untuk memengaruhi pemikiran dan kebijakan di sektor industri.'
+          }
+        }
+      }
+    ]
+  }
+];
+
+    state.kkActiveTab = 'intra';
+    state.kkSelectedKelasId = '';
+    state.kkSemester = '';
+    state.kkLoaded = false;
+    state.kkTPList = [];
+    state.kkDPLList = [];
+    state.kkEkskulKompList = [];
+    state.kkOrgList = [];
+    state.kkDraftTP = {};
+    state.kkDraftDPL = {};
+    state.kkDraftEkskul = [];
+
+</script>

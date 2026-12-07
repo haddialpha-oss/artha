@@ -1,0 +1,210 @@
+<script>
+    /* ================= TAHUN AJARAN PAGE ================= */
+    function renderTahunAjaran() {
+      document.getElementById('main').innerHTML = `
+        <div class="page-header">
+          <div class="page-title">
+            <h1>Pengaturan Tahun Ajaran</h1>
+            <div class="page-subtitle">Kelola periode akademik dan tentukan semester yang aktif.</div>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-slate" type="button" onclick="openModalTA()">${svg('plus', 15)} Tambah Periode</button>
+          </div>
+        </div>
+        <div id="taWorkspace" class="loading">Memuat data tahun ajaran...</div>
+      `;
+      fetchTahunAjaran();
+    }
+
+    function fetchTahunAjaran() {
+      google.script.run
+        .withSuccessHandler(list => {
+          state.listTA = list || [];
+          renderTAWorkspace();
+        })
+        .withFailureHandler(err => {
+          document.getElementById('taWorkspace').innerHTML = `<div style="color:var(--danger);">Gagal memuat data: ${esc(err.message)}</div>`;
+        })
+        .getTahunAjaranList();
+    }
+
+    function renderTAWorkspace() {
+      const list = state.listTA || [];
+      const activeItem = list.find(i => i.status === 'Aktif');
+      const total = list.length;
+      const aktifCount = list.filter(i => i.status === 'Aktif').length;
+      const nonaktifCount = total - aktifCount;
+
+      const bannerHtml = `
+        <div class="banner">
+          <div class="banner-left">
+            <div class="banner-icon">${svg('calendar', 22, '#ffffff')}</div>
+            <div class="banner-text">
+              <h3>Periode Akademik Aktif Saat Ini</h3>
+              <p>${activeItem ? `${esc(activeItem.tahun)} &bull; Semester ${esc(activeItem.semester)}` : 'Belum ada periode yang diatur aktif'}</p>
+            </div>
+          </div>
+          <div class="banner-right">
+            <div class="banner-status">
+              <h4>Status Sistem</h4>
+              <p>${activeItem ? 'Siap Operasional' : 'Perlu Pengaturan'}</p>
+            </div>
+          </div>
+        </div>
+      `;
+
+      let cardsHtml = '';
+      if (list.length === 0) {
+        cardsHtml = `<div class="card" style="text-align:center; padding:40px; color:var(--text-muted);">Belum ada data tahun ajaran. Klik <strong>+ Tambah Periode</strong> di atas.</div>`;
+      } else {
+        cardsHtml = `<div class="folder-grid">
+          ${list.map(item => {
+            const isAktif = item.status === 'Aktif';
+            return `
+              <div class="folder-card ${isAktif ? '' : 'peach'}">
+                <div>
+                  <div class="folder-top">
+                    <span>Semester ${esc(item.semester)}</span>
+                    <span class="folder-privacy">${isAktif ? svg('check', 12) + ' Aktif' : 'Arsip'}</span>
+                  </div>
+                  <div class="folder-title">${esc(item.tahun)}</div>
+                  <div class="folder-sub">${item.tglMulai ? esc(item.tglMulai) + ' s/d ' + esc(item.tglSelesai || '-') : 'Rentang tanggal belum diatur'}</div>
+                  <span class="status-chip ${isAktif ? 'chip-green' : 'chip-peach'}">${isAktif ? 'Sedang Aktif' : 'Nonaktif'}</span>
+                </div>
+                <div class="folder-footer">
+                  <span>${item.catatan ? esc(item.catatan) : 'Periode Akademik'}</span>
+                  <div class="folder-actions">
+                    ${!isAktif ? `<button class="icon-action" title="Set Aktif" onclick="actSetAktifTA('${item.id}')">${svg('check', 13)}</button>` : ''}
+                    <button class="icon-action" title="Edit" onclick="openModalTA('${item.id}')">${svg('edit', 13)}</button>
+                    ${!isAktif ? `<button class="icon-action del" title="Hapus" onclick="actHapusTA('${item.id}')">${svg('trash', 13)}</button>` : ''}
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>`;
+      }
+
+      document.getElementById('taWorkspace').className = 'workspace-grid';
+      document.getElementById('taWorkspace').innerHTML = `
+        <div>
+          ${bannerHtml}
+          ${cardsHtml}
+        </div>
+        <div class="right-panel">
+          <div class="widget-card">
+            <div class="widget-header">${svg('calendar', 16)} Ringkasan Periode</div>
+            <div class="widget-sub">Distribusi status tahun ajaran</div>
+            <div class="status-split">
+              <div class="big-total"><strong>${total}</strong><span>Total</span></div>
+              <div class="status-list">
+                <div class="status-row"><span><span class="dot" style="background:var(--green-frame)"></span>Aktif</span><strong>${aktifCount}</strong></div>
+                <div class="status-row"><span><span class="dot" style="background:var(--peach-text)"></span>Nonaktif</span><strong>${nonaktifCount}</strong></div>
+              </div>
+            </div>
+          </div>
+          <div class="widget-card">
+            <div class="widget-header">${svg('activity', 16)} Catatan Penting</div>
+            <div class="widget-sub">Aturan pergantian semester</div>
+            <p style="font-size:12px; color:#475569; line-height:1.5;">
+              Mengaktifkan periode baru akan memperbarui tahun ajaran & semester aktif di seluruh modul administrasi, rombel, dan rapor.
+            </p>
+          </div>
+        </div>
+      `;
+    }
+
+    function openModalTA(id = '') {
+      const form = document.getElementById('formTA');
+      form.reset();
+      document.getElementById('taId').value = id;
+
+      if (id) {
+        document.getElementById('modalTATitle').textContent = 'Edit Tahun Ajaran';
+        const item = state.listTA.find(i => i.id === id);
+        if (item) {
+          document.getElementById('taTahun').value = item.tahun;
+          document.getElementById('taSemester').value = item.semester;
+          document.getElementById('taTglMulai').value = item.tglMulai;
+          document.getElementById('taTglSelesai').value = item.tglSelesai;
+          document.getElementById('taCatatan').value = item.catatan;
+        }
+      } else {
+        document.getElementById('modalTATitle').textContent = 'Tambah Tahun Ajaran';
+        const y = new Date().getFullYear();
+        document.getElementById('taTahun').value = `${y}/${y+1}`;
+      }
+      document.getElementById('modalTA').classList.add('show');
+    }
+
+    function closeModalTA() { document.getElementById('modalTA').classList.remove('show'); }
+
+    document.getElementById('formTA').addEventListener('submit', e => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const payload = Object.fromEntries(fd.entries());
+      const btn = e.target.querySelector('button[type="submit"]');
+      const orig = btn.innerHTML;
+      btn.innerHTML = 'Menyimpan...'; btn.disabled = true;
+
+      google.script.run
+        .withSuccessHandler(list => {
+          state.listTA = list || [];
+          toast('Tahun ajaran disimpan.');
+          btn.innerHTML = orig; btn.disabled = false;
+          closeModalTA();
+          renderTAWorkspace();
+          if (state.dashboard && state.dashboard.counts) {
+            state.dashboard.counts.tahunAjaran = state.listTA.length;
+            renderMenu();
+          }
+        })
+        .withFailureHandler(err => {
+          toast('Gagal: ' + err.message);
+          btn.innerHTML = orig; btn.disabled = false;
+        })
+        .saveTahunAjaran(payload);
+    });
+
+    async function actSetAktifTA(id) {
+      if (!await angulaConfirm('Jadikan periode ini sebagai Tahun Ajaran Aktif?', 'Set Aktif Tahun Ajaran')) return;
+      toast('Mengatur periode aktif...');
+      google.script.run
+        .withSuccessHandler(list => {
+          state.listTA = list || [];
+          toast('Periode aktif diperbarui.');
+          renderTAWorkspace();
+          google.script.run.withSuccessHandler(d => {
+            state.dashboard = d;
+            updateHeaderProfile(d);
+            renderMenu();
+          }).getDashboardData();
+        })
+        .withFailureHandler(err => toast('Gagal: ' + err.message))
+        .setAktifTahunAjaran(id);
+    }
+
+    async function actHapusTA(id) {
+      if (!await angulaConfirm('Hapus tahun ajaran ini?', 'Hapus Tahun Ajaran')) return;
+      toast('Menghapus...');
+      google.script.run
+        .withSuccessHandler(list => {
+          state.listTA = list || [];
+          toast('Tahun ajaran dihapus.');
+          renderTAWorkspace();
+          if (state.dashboard && state.dashboard.counts) {
+            state.dashboard.counts.tahunAjaran = state.listTA.length;
+            renderMenu();
+          }
+          // Periode aktif bisa berpindah bila yang dihapus adalah periode yang sedang aktif.
+          google.script.run.withSuccessHandler(d => {
+            state.dashboard = d;
+            updateHeaderProfile(d);
+            renderMenu();
+          }).getDashboardData();
+        })
+        .withFailureHandler(err => toast('Gagal: ' + err.message))
+        .deleteTahunAjaran(id);
+    }
+
+</script>

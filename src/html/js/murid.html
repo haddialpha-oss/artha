@@ -1,0 +1,478 @@
+<script>
+    /* ================= DATA & FOTO MURID PAGE ================= */
+    function renderMurid() {
+      document.getElementById('main').innerHTML = `
+        <div class="page-header">
+          <div class="page-title">
+            <h1>Data & Foto Murid</h1>
+            <div class="page-subtitle">Kelola identitas murid, foto, kebutuhan khusus, rombel, dan mutasi/kenaikan kelas.</div>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-slate" type="button" onclick="openModalMurid()">${svg('plus', 15)} Tambah Murid</button>
+          </div>
+        </div>
+        <div id="muridWorkspace" class="loading">Memuat data murid...</div>
+      `;
+      fetchMurid();
+    }
+
+    function fetchMurid() {
+      google.script.run
+        .withSuccessHandler(res => {
+          if (!res) {
+            document.getElementById('muridWorkspace').innerHTML = '<div style="color:var(--danger);">Server mengembalikan data kosong (kemungkinan ada nilai tanggal yang tidak bisa dikirim). Periksa Code.js terbaru.</div>';
+            return;
+          }
+          state.muridList = res.muridList || [];
+          state.riwayatList = res.riwayatList || [];
+          if (res.rombelList) state.listRombel = res.rombelList;
+          renderMuridWorkspace();
+        })
+        .withFailureHandler(err => {
+          document.getElementById('muridWorkspace').innerHTML = `<div style="color:var(--danger);">Gagal memuat data murid: ${esc(err.message)}</div>`;
+        })
+        .getMuridData();
+    }
+
+    function setMuridFilterRombel(val) {
+      state.muridFilterRombel = val;
+      renderMuridWorkspace();
+    }
+
+    function setMuridFilterStatus(val) {
+      state.muridFilterStatus = val;
+      renderMuridWorkspace();
+    }
+
+    function onSearchMurid(val) {
+      state.muridSearch = val;
+      renderMuridWorkspace();
+      const inp = document.getElementById('inputSearchMurid');
+      if (inp) { inp.focus(); inp.setSelectionRange(val.length, val.length); }
+    }
+
+    function renderMuridWorkspace() {
+      const container = document.getElementById('muridWorkspace');
+      if (!container) return;
+
+      const all = state.muridList || [];
+      const rombels = state.listRombel || [];
+
+      const byStatus = all.filter(m => state.muridFilterStatus === 'ALL' || (m.statusMurid || 'Aktif') === state.muridFilterStatus);
+      const q = (state.muridSearch || '').toLowerCase().trim();
+
+      const filtered = byStatus.filter(m => {
+        const matchRombel = state.muridFilterRombel === 'ALL' || m.kelasId === state.muridFilterRombel;
+        const matchSearch = !q ||
+          (m.namaPesertaDidik || '').toLowerCase().includes(q) ||
+          String(m.nisn || '').toLowerCase().includes(q) ||
+          String(m.nipd || '').toLowerCase().includes(q) ||
+          (m.namaKelas || '').toLowerCase().includes(q) ||
+          (m.jenisKebutuhanKhusus || '').toLowerCase().includes(q);
+        return matchRombel && matchSearch;
+      });
+
+      const statusList = ['Aktif', 'Mutasi Keluar', 'Lulus', 'Nonaktif', 'ALL'];
+
+      const rowsHtml = filtered.length === 0
+        ? `<tr><td colspan="9" style="text-align:center; padding:28px; color:var(--text-muted);">Belum ada data murid yang sesuai filter.</td></tr>`
+        : filtered.map((m, idx) => {
+            const initial = (m.namaPesertaDidik || 'M').charAt(0).toUpperCase();
+            const thumbHtml = m.fotoUrl
+              ? `<img src="${esc(m.fotoUrl)}" alt="${esc(m.namaPesertaDidik)}">`
+              : initial;
+
+            const st = m.statusMurid || 'Aktif';
+            const badgeClass = st === 'Aktif' ? 'badge-aktif' : (st === 'Mutasi Keluar' ? 'badge-mutasi' : 'badge-nonaktif');
+            const jkk = m.jenisKebutuhanKhusus && m.jenisKebutuhanKhusus !== 'Tidak Ada'
+              ? `<span class="rombel-tag" style="background:var(--peach-badge); color:var(--peach-text);">${esc(m.jenisKebutuhanKhusus)}</span>`
+              : `<span style="color:var(--text-muted); font-size:12px;">Tidak Ada</span>`;
+
+            return `
+              <tr>
+                <td style="font-weight:700; color:var(--text-muted);">${idx + 1}</td>
+                <td><div class="murid-thumb">${thumbHtml}</div></td>
+                <td>
+                  <div style="font-weight:700; color:#182420;">${esc(m.namaPesertaDidik)}</div>
+                  <div style="font-size:11.5px; color:var(--text-muted);">NISN: ${esc(m.nisn || '-')} • NIPD: ${esc(m.nipd || '-')}</div>
+                </td>
+                <td>${esc(m.jenisKelamin || '-')}</td>
+                <td>${m.namaKelas ? `<span class="rombel-tag">${esc(m.namaKelas)}</span>` : `<span style="color:var(--text-muted);">-</span>`}</td>
+                <td>${jkk}</td>
+                <td style="font-size:12px;">${esc(m.tahunAjaran || '-')} (${esc(m.semester || '-')})</td>
+                <td><span class="badge ${badgeClass}">${esc(st)}</span></td>
+                <td>
+                  <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                    <button type="button" class="btn btn-white btn-sm" title="Mutasi / Kenaikan" onclick="openModalMutasiMurid('${m.id}')">Mutasi</button>
+                    <button type="button" class="icon-action" title="Edit Murid" onclick="openModalMurid('${m.id}')">${svg('edit', 13)}</button>
+                    <button type="button" class="icon-action del" title="Hapus Murid" onclick="actHapusMurid('${m.id}')">${svg('trash', 13)}</button>
+                  </div>
+                </td>
+              </tr>
+            `;
+          }).join('');
+
+      container.className = '';
+      container.innerHTML = `
+        <div class="toolbar">
+          <div class="filter-pills">
+            ${statusList.map(st => {
+              const lbl = st === 'ALL' ? 'Semua Status' : st;
+              const cnt = st === 'ALL' ? all.length : all.filter(x => (x.statusMurid || 'Aktif') === st).length;
+              return `
+                <button type="button" class="pill-btn ${state.muridFilterStatus === st ? 'active' : ''}" onclick="setMuridFilterStatus('${st}')">
+                  ${lbl} <span class="pill-count">${cnt}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+
+          <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+            <select class="form-input" style="width:auto; padding:7px 11px; font-size:12.5px;" onchange="setMuridFilterRombel(this.value)">
+              <option value="ALL" ${state.muridFilterRombel === 'ALL' ? 'selected' : ''}>Semua Rombel</option>
+              ${rombels.map(rm => `<option value="${esc(rm.id)}" ${state.muridFilterRombel === rm.id ? 'selected' : ''}>${esc(rm.namaKelas)} (${esc(rm.tahunAjaran)})</option>`).join('')}
+            </select>
+
+            <div class="search-box">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+              <input id="inputSearchMurid" type="text" value="${esc(state.muridSearch)}" oninput="onSearchMurid(this.value)" placeholder="Cari nama, NISN, NIPD...">
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="table-responsive">
+            <table>
+              <thead>
+                <tr>
+                  <th>NO</th>
+                  <th>FOTO</th>
+                  <th>NAMA & IDENTITAS</th>
+                  <th>L/P</th>
+                  <th>ROMBEL</th>
+                  <th>KEBUTUHAN KHUSUS</th>
+                  <th>PERIODE</th>
+                  <th>STATUS</th>
+                  <th>AKSI</th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function openModalMurid(id = '') {
+      const form = document.getElementById('formMurid');
+      form.reset();
+      document.getElementById('muridId').value = id;
+      state.muridPendingFoto = null;
+      state.muridHapusFotoFlag = false;
+      state.muridExistingFotoUrl = '';
+
+      const s = (state.dashboard && state.dashboard.settings) || {};
+      const rombelSelect = document.getElementById('muridKelasId');
+      rombelSelect.innerHTML = `<option value="">- Belum Ditentukan -</option>` +
+        (state.listRombel || []).map(rm => `<option value="${esc(rm.id)}">${esc(rm.namaKelas)} • ${esc(rm.tahunAjaran)} (${esc(rm.semester)})</option>`).join('');
+
+      if (id) {
+        const m = (state.muridList || []).find(x => x.id === id);
+        if (m) {
+          document.getElementById('modalMuridTitle').textContent = 'Edit Data & Foto Murid';
+          state.muridExistingFotoUrl = m.fotoUrl || '';
+          document.getElementById('muridNama').value = m.namaPesertaDidik || '';
+          document.getElementById('muridNIPD').value = m.nipd || '';
+          document.getElementById('muridNISN').value = m.nisn || '';
+          document.getElementById('muridJK').value = m.jenisKelamin || '';
+          document.getElementById('muridAgama').value = m.agama || '';
+          document.getElementById('muridTempatLahir').value = m.tempatLahir || '';
+          document.getElementById('muridTanggalLahir').value = m.tanggalLahir || '';
+          document.getElementById('muridJKK').value = m.jenisKebutuhanKhusus || 'Tidak Ada';
+          document.getElementById('muridPendidikanSblm').value = m.pendidikanSebelumnya || '';
+          document.getElementById('muridAlamat').value = m.alamatPesertaDidik || '';
+          rombelSelect.value = m.kelasId || '';
+          document.getElementById('muridStatus').value = m.statusMurid || 'Aktif';
+          document.getElementById('muridTA').value = m.tahunAjaran || s.TahunAjaranAktif || '';
+          document.getElementById('muridSemester').value = m.semester || s.SemesterAktif || 'Ganjil';
+          document.getElementById('muridNamaAyah').value = m.namaAyah || '';
+          document.getElementById('muridKerjaAyah').value = m.pekerjaanAyah || '';
+          document.getElementById('muridHPAyah').value = m.noHPAyah || '';
+          document.getElementById('muridNamaIbu').value = m.namaIbu || '';
+          document.getElementById('muridKerjaIbu').value = m.pekerjaanIbu || '';
+          document.getElementById('muridHPIbu').value = m.noHPIbu || '';
+          document.getElementById('muridAlamatOrtu').value = m.alamatOrangTua || '';
+          document.getElementById('muridNamaWali').value = m.namaWali || '';
+          document.getElementById('muridKerjaWali').value = m.pekerjaanWali || '';
+          document.getElementById('muridHPWali').value = m.noHPWali || '';
+          document.getElementById('muridAlamatWali').value = m.alamatWali || '';
+          document.getElementById('muridCatatan').value = m.catatan || '';
+        }
+      } else {
+        document.getElementById('modalMuridTitle').textContent = 'Tambah Murid Baru';
+        document.getElementById('muridTA').value = s.TahunAjaranAktif || '';
+        document.getElementById('muridSemester').value = s.SemesterAktif || 'Ganjil';
+        document.getElementById('muridStatus').value = 'Aktif';
+        document.getElementById('muridJKK').value = 'Tidak Ada';
+        if (s.KelasAktif) rombelSelect.value = s.KelasAktif;
+      }
+
+      refreshMuridPhotoPreview();
+      document.getElementById('modalMurid').classList.add('show');
+    }
+
+    function closeModalMurid() {
+      document.getElementById('modalMurid').classList.remove('show');
+    }
+
+    // Perkecil gambar di browser sebelum diunggah. PNG tetap PNG (transparansi TTD/logo), lainnya JPEG.
+    function resizeImageFile(file, maxDim, cb) {
+      const isPng = file.type === 'image/png';
+      const reader = new FileReader();
+      reader.onload = e => {
+        const original = String(e.target.result || '');
+        const img = new Image();
+        img.onload = () => {
+          const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+          const w = Math.max(1, Math.round(img.width * scale));
+          const hh = Math.max(1, Math.round(img.height * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = w; canvas.height = hh;
+          const ctx = canvas.getContext('2d');
+          if (!isPng) { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, hh); }
+          ctx.drawImage(img, 0, 0, w, hh);
+          const mime = isPng ? 'image/png' : 'image/jpeg';
+          cb(canvas.toDataURL(mime, 0.85), mime);
+        };
+        img.onerror = () => cb(original, file.type);
+        img.src = original;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function handleMuridFotoPick(input) {
+      const file = input.files[0];
+      input.value = '';
+      if (!file) return;
+      if (file.size > 5 * 1024 * 1024) {
+        toast('Ukuran foto maksimal 5 MB.');
+        return;
+      }
+      resizeImageFile(file, 480, (dataUrl, mime) => {
+        const parts = String(dataUrl || '').split(',');
+        state.muridPendingFoto = {
+          fileName: file.name,
+          mimeType: mime,
+          dataBase64: parts[1] || '',
+          previewUrl: dataUrl
+        };
+        state.muridHapusFotoFlag = false;
+        refreshMuridPhotoPreview();
+      });
+    }
+
+    function clearMuridFotoSelection() {
+      state.muridPendingFoto = null;
+      state.muridExistingFotoUrl = '';
+      state.muridHapusFotoFlag = true;
+      refreshMuridPhotoPreview();
+    }
+
+    function refreshMuridPhotoPreview() {
+      const box = document.getElementById('muridFormPhotoPreview');
+      const txt = document.getElementById('muridPhotoStatusText');
+      const delBtn = document.getElementById('btnHapusMuridFoto');
+      if (!box || !txt || !delBtn) return;
+
+      const namaVal = (document.getElementById('muridNama').value || 'M').trim();
+      const initial = (namaVal || 'M').charAt(0).toUpperCase();
+
+      if (state.muridPendingFoto && state.muridPendingFoto.previewUrl) {
+        box.innerHTML = `<img src="${state.muridPendingFoto.previewUrl}" alt="Foto Murid">`;
+        txt.textContent = `Foto baru siap diunggah: ${state.muridPendingFoto.fileName}`;
+        delBtn.style.display = 'inline-flex';
+      } else if (!state.muridHapusFotoFlag && state.muridExistingFotoUrl) {
+        box.innerHTML = `<img src="${esc(state.muridExistingFotoUrl)}" alt="Foto Murid">`;
+        txt.textContent = 'Foto tersimpan di Google Drive';
+        delBtn.style.display = 'inline-flex';
+      } else {
+        box.innerHTML = initial;
+        txt.textContent = state.muridHapusFotoFlag ? 'Foto akan dihapus saat disimpan' : 'Belum ada foto terpilih';
+        delBtn.style.display = 'none';
+      }
+    }
+
+    document.getElementById('formMurid').addEventListener('submit', e => {
+      e.preventDefault();
+      const payload = {
+        id: document.getElementById('muridId').value,
+        namaPesertaDidik: document.getElementById('muridNama').value,
+        nipd: document.getElementById('muridNIPD').value,
+        nisn: document.getElementById('muridNISN').value,
+        jenisKelamin: document.getElementById('muridJK').value,
+        agama: document.getElementById('muridAgama').value,
+        tempatLahir: document.getElementById('muridTempatLahir').value,
+        tanggalLahir: document.getElementById('muridTanggalLahir').value,
+        jenisKebutuhanKhusus: document.getElementById('muridJKK').value,
+        pendidikanSebelumnya: document.getElementById('muridPendidikanSblm').value,
+        alamatPesertaDidik: document.getElementById('muridAlamat').value,
+        kelasId: document.getElementById('muridKelasId').value,
+        statusMurid: document.getElementById('muridStatus').value,
+        tahunAjaran: document.getElementById('muridTA').value,
+        semester: document.getElementById('muridSemester').value,
+        namaAyah: document.getElementById('muridNamaAyah').value,
+        pekerjaanAyah: document.getElementById('muridKerjaAyah').value,
+        noHPAyah: document.getElementById('muridHPAyah').value,
+        namaIbu: document.getElementById('muridNamaIbu').value,
+        pekerjaanIbu: document.getElementById('muridKerjaIbu').value,
+        noHPIbu: document.getElementById('muridHPIbu').value,
+        alamatOrangTua: document.getElementById('muridAlamatOrtu').value,
+        namaWali: document.getElementById('muridNamaWali').value,
+        pekerjaanWali: document.getElementById('muridKerjaWali').value,
+        noHPWali: document.getElementById('muridHPWali').value,
+        alamatWali: document.getElementById('muridAlamatWali').value,
+        catatan: document.getElementById('muridCatatan').value,
+        fotoData: state.muridPendingFoto ? {
+          fileName: state.muridPendingFoto.fileName,
+          mimeType: state.muridPendingFoto.mimeType,
+          dataBase64: state.muridPendingFoto.dataBase64
+        } : null,
+        hapusFoto: state.muridHapusFotoFlag
+      };
+
+      const btn = e.target.querySelector('button[type="submit"]');
+      const orig = btn.innerHTML;
+      btn.innerHTML = 'Menyimpan...'; btn.disabled = true;
+
+      google.script.run
+        .withSuccessHandler(res => {
+          state.muridList = (res && res.muridList) || [];
+          state.riwayatList = (res && res.riwayatList) || [];
+          if (state.dashboard && state.dashboard.counts) {
+            state.dashboard.counts.murid = state.muridList.filter(x => (x.statusMurid || 'Aktif') === 'Aktif').length;
+            renderMenu();
+          }
+          toast('Data murid berhasil disimpan.');
+          btn.innerHTML = orig; btn.disabled = false;
+          closeModalMurid();
+          renderMuridWorkspace();
+        })
+        .withFailureHandler(err => {
+          toast('Gagal: ' + err.message);
+          btn.innerHTML = orig; btn.disabled = false;
+        })
+        .saveMurid(payload);
+    });
+
+    function openModalMutasiMurid(id) {
+      const m = (state.muridList || []).find(x => x.id === id);
+      if (!m) return;
+
+      const s = (state.dashboard && state.dashboard.settings) || {};
+      document.getElementById('mutasiMuridId').value = m.id;
+      document.getElementById('mutasiNamaMurid').textContent = m.namaPesertaDidik;
+      document.getElementById('mutasiRombelLama').textContent = m.namaKelas || '-';
+      document.getElementById('mutasiJenis').value = 'Naik Rombel';
+      document.getElementById('mutasiStatus').value = 'Aktif';
+      document.getElementById('mutasiTA').value = s.TahunAjaranAktif || m.tahunAjaran || '';
+      document.getElementById('mutasiSemester').value = s.SemesterAktif || m.semester || 'Ganjil';
+      document.getElementById('mutasiTanggal').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('mutasiCatatan').value = '';
+
+      const sel = document.getElementById('mutasiTargetKelasId');
+      sel.innerHTML = `<option value="">- Pilih Rombel Tujuan -</option>` +
+        (state.listRombel || []).map(rm => `<option value="${esc(rm.id)}" ${rm.id === m.kelasId ? 'selected' : ''}>${esc(rm.namaKelas)} • ${esc(rm.tahunAjaran)} (${esc(rm.semester)})</option>`).join('');
+
+      onMutasiJenisChange();
+
+      const riwayatMurid = (state.riwayatList || []).filter(r => r.muridId === m.id);
+      const box = document.getElementById('mutasiRiwayatBox');
+      if (riwayatMurid.length === 0) {
+        box.innerHTML = `<div style="font-size:12px; color:var(--text-muted); text-align:center;">Belum ada riwayat tercatat.</div>`;
+      } else {
+        box.innerHTML = riwayatMurid.map(r => `
+          <div class="mini-list-item">
+            <div>
+              <strong>${esc(r.jenisPeristiwa || '-')}</strong> • ${esc(r.namaKelas || '-')}
+              <div style="font-size:11px; color:var(--text-muted);">${esc(r.tahunAjaran || '-')} (${esc(r.semester || '-')}) • ${esc(r.tanggalMulai || '')}</div>
+            </div>
+            <span class="badge badge-aktif">${esc(r.status || '-')}</span>
+          </div>
+        `).join('');
+      }
+
+      document.getElementById('modalMutasiMurid').classList.add('show');
+    }
+
+    function onMutasiJenisChange() {
+      const jenis = document.getElementById('mutasiJenis').value;
+      const statusEl = document.getElementById('mutasiStatus');
+      const kelasEl = document.getElementById('mutasiTargetKelasId');
+      if (jenis === 'Mutasi Keluar' || jenis === 'Lulus' || jenis === 'Nonaktif') {
+        statusEl.value = jenis;
+        kelasEl.disabled = true;
+      } else {
+        statusEl.value = 'Aktif';
+        kelasEl.disabled = false;
+      }
+    }
+
+    function closeModalMutasiMurid() {
+      document.getElementById('modalMutasiMurid').classList.remove('show');
+    }
+
+    document.getElementById('formMutasiMurid').addEventListener('submit', e => {
+      e.preventDefault();
+      const payload = {
+        muridId: document.getElementById('mutasiMuridId').value,
+        jenisAksi: document.getElementById('mutasiJenis').value,
+        statusMurid: document.getElementById('mutasiStatus').value,
+        targetKelasId: document.getElementById('mutasiTargetKelasId').value,
+        tahunAjaran: document.getElementById('mutasiTA').value,
+        semester: document.getElementById('mutasiSemester').value,
+        tanggal: document.getElementById('mutasiTanggal').value,
+        catatan: document.getElementById('mutasiCatatan').value
+      };
+
+      const btn = e.target.querySelector('button[type="submit"]');
+      const orig = btn.innerHTML;
+      btn.innerHTML = 'Memproses...'; btn.disabled = true;
+
+      google.script.run
+        .withSuccessHandler(res => {
+          state.muridList = (res && res.muridList) || [];
+          state.riwayatList = (res && res.riwayatList) || [];
+          if (state.dashboard && state.dashboard.counts) {
+            state.dashboard.counts.murid = state.muridList.filter(x => (x.statusMurid || 'Aktif') === 'Aktif').length;
+            renderMenu();
+          }
+          toast('Mutasi / perubahan rombel berhasil dicatat.');
+          btn.innerHTML = orig; btn.disabled = false;
+          closeModalMutasiMurid();
+          if (state.currentMenu === 'mutasi') renderMutasiView_(); else renderMuridWorkspace();
+        })
+        .withFailureHandler(err => {
+          toast('Gagal: ' + err.message);
+          btn.innerHTML = orig; btn.disabled = false;
+        })
+        .mutasiMurid(payload);
+    });
+
+    async function actHapusMurid(id) {
+      if (!await angulaConfirm('Hapus data murid beserta fotonya secara permanen?', 'Hapus Murid')) return;
+      toast('Menghapus...');
+      google.script.run
+        .withSuccessHandler(res => {
+          state.muridList = (res && res.muridList) || [];
+          state.riwayatList = (res && res.riwayatList) || [];
+          if (state.dashboard && state.dashboard.counts) {
+            state.dashboard.counts.murid = state.muridList.filter(x => (x.statusMurid || 'Aktif') === 'Aktif').length;
+            renderMenu();
+          }
+          toast('Data murid berhasil dihapus.');
+          renderMuridWorkspace();
+        })
+        .withFailureHandler(err => toast('Gagal: ' + err.message))
+        .deleteMurid(id);
+    }
+</script>

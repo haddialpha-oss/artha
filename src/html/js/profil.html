@@ -1,0 +1,189 @@
+<script>
+    /* ================= PROFIL SEKOLAH & GURU PAGE ================= */
+    function renderProfil() {
+      const s = (state.dashboard && state.dashboard.settings) || {};
+      const isGuru = state.activeTab === 'guru';
+
+      const formSekolah = `
+        <form id="formSekolah">
+          <div class="form-layout">
+            <div class="card">
+              <h2>${svg('camera', 16)} Logo</h2>
+              ${renderUploadBox('logo', 'Logo Sekolah', 'PNG, JPG, WEBP • Maks 5 MB', s.LogoUrl)}
+              ${renderUploadBox('logoDinas', 'Logo Dinas Pendidikan Daerah', 'PNG, JPG, WEBP • Maks 5 MB', s.LogoDinasUrl)}
+              ${renderUploadBox('logoTutWuri', 'Logo Tut Wuri Handayani', 'Dipakai di cover rapor • PNG, JPG, WEBP • Maks 5 MB', s.LogoTutWuriUrl)}
+            </div>
+            <div class="card">
+              <h2>${svg('dashboard', 16)} Identitas & Alamat Sekolah</h2>
+              <div class="form-grid">
+                <div class="form-group full"><label class="form-label">Nama Sekolah / Satuan Pendidikan</label><input class="form-input" name="NamaSekolah" value="${esc(s.NamaSekolah)}" required></div>
+                <div class="form-group"><label class="form-label">NPSN</label><input class="form-input" name="NPSN" value="${esc(s.NPSN)}"></div>
+                <div class="form-group"><label class="form-label">NSS / NSM</label><input class="form-input" name="NSS" value="${esc(s.NSS)}"></div>
+                <div class="form-group"><label class="form-label">Jenjang Pendidikan</label><input class="form-input" name="Jenjang" value="${esc(s.Jenjang)}" placeholder="SD / SMP / SMA / SLB"></div>
+                <div class="form-group">
+                  <label class="form-label">Jenis Sekolah</label>
+                  <select class="form-input" name="JenisSekolah">
+                    <option value="Sekolah Reguler" ${(s.JenisSekolah || 'Sekolah Reguler') === 'Sekolah Reguler' ? 'selected' : ''}>Sekolah Reguler</option>
+                    <option value="Sekolah Luar Biasa" ${s.JenisSekolah === 'Sekolah Luar Biasa' ? 'selected' : ''}>Sekolah Luar Biasa</option>
+                  </select>
+                </div>
+                <div class="form-group full"><label class="form-label">Alamat Jalan / Lingkungan</label><textarea class="form-input" name="AlamatSekolah" rows="2">${esc(s.AlamatSekolah)}</textarea></div>
+                <div class="form-group"><label class="form-label">Desa / Kelurahan</label><input class="form-input" name="Desa" value="${esc(s.Desa)}"></div>
+                <div class="form-group"><label class="form-label">Kecamatan</label><input class="form-input" name="Kecamatan" value="${esc(s.Kecamatan)}"></div>
+                <div class="form-group"><label class="form-label">Kabupaten / Kota</label><input class="form-input" name="Kabupaten" value="${esc(s.Kabupaten)}"></div>
+                <div class="form-group"><label class="form-label">Provinsi</label><input class="form-input" name="Provinsi" value="${esc(s.Provinsi)}"></div>
+                <div class="form-group"><label class="form-label">Kode Pos</label><input class="form-input" name="KodePos" value="${esc(s.KodePos)}"></div>
+                <div class="form-group"><label class="form-label">Email Resmi Sekolah</label><input type="email" class="form-input" name="EmailSekolah" value="${esc(s.EmailSekolah)}"></div>
+                <div class="form-group"><label class="form-label">Nama Kepala Sekolah</label><input class="form-input" name="NamaKepsek" value="${esc(s.NamaKepsek)}"></div>
+                <div class="form-group"><label class="form-label">NIP Kepala Sekolah</label><input class="form-input" name="NIPKepsek" value="${esc(s.NIPKepsek)}"></div>
+              </div>
+              <div style="margin-top:20px; display:flex; justify-content:flex-end;">
+                <button type="submit" class="btn btn-slate">${svg('check', 15)} Simpan Profil Sekolah</button>
+              </div>
+            </div>
+          </div>
+        </form>
+      `;
+
+      const formGuru = `
+        <form id="formGuru">
+          <div class="form-layout">
+            <div class="card">
+              <h2>${svg('camera', 16)} Foto & Tanda Tangan</h2>
+              ${renderUploadBox('fotoGuru', 'Foto Profil Guru', 'PNG, JPG, WEBP • Maks 5 MB', s.FotoGuruUrl)}
+              ${renderUploadBox('ttdGuru', 'Tanda Tangan Digital', 'Wajib PNG transparan • Maks 5 MB', s.TtdGuruUrl, true)}
+            </div>
+            <div class="card">
+              <h2>${svg('user', 16)} Biodata & Penugasan Guru</h2>
+              <div class="form-grid">
+                <div class="form-group full"><label class="form-label">Nama Lengkap (Beserta Gelar)</label><input class="form-input" name="NamaGuru" value="${esc(s.NamaGuru)}" required></div>
+                <div class="form-group"><label class="form-label">NIP</label><input class="form-input" name="NIP" value="${esc(s.NIP)}"></div>
+                <div class="form-group"><label class="form-label">NUPTK</label><input class="form-input" name="NUPTK" value="${esc(s.NUPTK)}"></div>
+                <div class="form-group">
+                  <label class="form-label">Jenis Kelamin</label>
+                  <select class="form-input" name="JenisKelaminGuru">
+                    <option value="">- Pilih -</option>
+                    <option value="Laki-laki" ${s.JenisKelaminGuru === 'Laki-laki' ? 'selected' : ''}>Laki-laki</option>
+                    <option value="Perempuan" ${s.JenisKelaminGuru === 'Perempuan' ? 'selected' : ''}>Perempuan</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Jabatan / Penugasan</label>
+                  <select class="form-input" name="Penugasan">
+                    <option value="Guru Kelas" ${s.Penugasan === 'Guru Kelas' ? 'selected' : ''}>Guru Kelas</option>
+                    <option value="Wali Kelas" ${s.Penugasan === 'Wali Kelas' ? 'selected' : ''}>Wali Kelas</option>
+                  </select>
+                </div>
+                <div class="form-group"><label class="form-label">No. Handphone / WhatsApp</label><input class="form-input" name="NoHPGuru" value="${esc(s.NoHPGuru)}"></div>
+                <div class="form-group"><label class="form-label">Media Sosial / Website</label><input class="form-input" name="Sosmed" value="${esc(s.Sosmed)}" placeholder="@username"></div>
+                <div class="form-group"><label class="form-label">Tahun Ajaran Aktif</label><input class="form-input" value="${esc(s.TahunAjaranAktif)}" disabled></div>
+                <div class="form-group"><label class="form-label">Semester Aktif</label><input class="form-input" value="${esc(s.SemesterAktif)}" disabled></div>
+              </div>
+              <div style="margin-top:20px; display:flex; justify-content:flex-end;">
+                <button type="submit" class="btn btn-slate">${svg('check', 15)} Simpan Profil Guru</button>
+              </div>
+            </div>
+          </div>
+        </form>
+      `;
+
+      document.getElementById('main').innerHTML = `
+        <div class="page-header">
+          <div class="page-title">
+            <h1>Profil Sekolah & Guru</h1>
+            <div class="page-subtitle">Identitas resmi untuk kop dokumen, laporan administrasi, dan tanda tangan rapor.</div>
+          </div>
+        </div>
+        <div class="tabs">
+          <button type="button" class="tab-btn ${!isGuru ? 'active' : ''}" onclick="switchTab('sekolah')">${svg('dashboard', 15)} Profil Sekolah</button>
+          <button type="button" class="tab-btn ${isGuru ? 'active' : ''}" onclick="switchTab('guru')">${svg('user', 15)} Profil Guru</button>
+        </div>
+        ${isGuru ? formGuru : formSekolah}
+      `;
+
+      const fSekolah = document.getElementById('formSekolah');
+      if (fSekolah) fSekolah.addEventListener('submit', e => { e.preventDefault(); handleSave(e.target); });
+      const fGuru = document.getElementById('formGuru');
+      if (fGuru) fGuru.addEventListener('submit', e => { e.preventDefault(); handleSave(e.target); });
+    }
+
+    function switchTab(t) { state.activeTab = t; renderProfil(); }
+
+    function renderUploadBox(target, title, hint, url, isTtd = false) {
+      const preview = url ? `<img src="${url}" alt="${title}">` : `<span style="font-size:11px; color:var(--text-muted);">Kosong</span>`;
+      const hapusBtn = url ? `<button type="button" class="btn btn-danger btn-sm" onclick="handleHapus('${target}')">Hapus</button>` : '';
+      return `
+        <div class="upload-box">
+          <div class="upload-preview ${isTtd ? 'ttd' : ''}">${preview}</div>
+          <div class="upload-title">${title}</div>
+          <div class="upload-hint">${hint}</div>
+          <div style="display:flex; gap:8px;">
+            <button type="button" class="btn btn-white btn-sm" onclick="document.getElementById('file-${target}').click()">${url ? 'Ganti File' : 'Pilih File'}</button>
+            ${hapusBtn}
+          </div>
+          <input type="file" id="file-${target}" accept="${isTtd ? 'image/png' : 'image/*'}" style="display:none" onchange="handleUpload('${target}', this)">
+        </div>
+      `;
+    }
+
+    function handleSave(form) {
+      const btn = form.querySelector('button[type="submit"]');
+      const orig = btn.innerHTML;
+      btn.innerHTML = 'Menyimpan...'; btn.disabled = true;
+
+      const payload = {};
+      new FormData(form).forEach((v, k) => { payload[k] = v; });
+
+      google.script.run
+        .withSuccessHandler(newSettings => {
+          state.dashboard.settings = newSettings;
+          updateHeaderProfile(state.dashboard);
+          toast('Perubahan berhasil disimpan.');
+          btn.innerHTML = orig; btn.disabled = false;
+        })
+        .withFailureHandler(err => {
+          toast('Gagal: ' + err.message);
+          btn.innerHTML = orig; btn.disabled = false;
+        })
+        .saveSettings(payload);
+    }
+
+    function handleUpload(target, input) {
+      const file = input.files[0];
+      input.value = '';
+      if (!file) return;
+      if (file.size > 5 * 1024 * 1024) { toast('Ukuran maksimal 5 MB.'); return; }
+      if (target === 'ttdGuru' && file.type !== 'image/png') { toast('TTD wajib berformat PNG.'); return; }
+
+      toast('Mengunggah ke Drive...');
+      const maxDim = /^logo/.test(target) ? 640 : (target === 'ttdGuru' ? 600 : 480);
+      resizeImageFile(file, maxDim, (dataUrl, mime) => {
+        const base64 = String(dataUrl || '').split(',')[1] || '';
+        google.script.run
+          .withSuccessHandler(res => {
+            const kunciUrl = { logo: 'LogoUrl', logoDinas: 'LogoDinasUrl', logoTutWuri: 'LogoTutWuriUrl', fotoGuru: 'FotoGuruUrl', ttdGuru: 'TtdGuruUrl' }[target];
+            if (kunciUrl) state.dashboard.settings[kunciUrl] = res.url;
+            updateHeaderProfile(state.dashboard);
+            renderProfil();
+            toast('File berhasil diunggah.');
+          })
+          .withFailureHandler(err => toast('Gagal unggah: ' + err.message))
+          .uploadFile({ target, fileName: file.name, mimeType: mime, dataBase64: base64 });
+      });
+    }
+
+    async function handleHapus(target) {
+      if (!await angulaConfirm('Hapus file ini?', 'Hapus File')) return;
+      toast('Menghapus...');
+      google.script.run
+        .withSuccessHandler(newSettings => {
+          state.dashboard.settings = newSettings;
+          updateHeaderProfile(state.dashboard);
+          renderProfil();
+          toast('File dihapus.');
+        })
+        .withFailureHandler(err => toast('Gagal hapus: ' + err.message))
+        .hapusFile(target);
+    }
+
+</script>

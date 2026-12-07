@@ -1,0 +1,586 @@
+<script>
+    /* ================= 7KAIH (7 KEBIASAAN ANAK INDONESIA HEBAT) ================= */
+    const KAIH_HABITS = [
+      { no: 1, nama: 'Bangun Pagi' },
+      { no: 2, nama: 'Beribadah' },
+      { no: 3, nama: 'Berolahraga' },
+      { no: 4, nama: 'Makan Sehat & Bergizi' },
+      { no: 5, nama: 'Gemar Belajar' },
+      { no: 6, nama: 'Bermasyarakat' },
+      { no: 7, nama: 'Tidur Cepat' }
+    ];
+
+    // Ambang predikat rekap (rata-rata % terlaksana). Ubah di sini bila sekolah memakai skala lain.
+    const KAIH_PREDIKAT = [
+      { min: 90, label: 'Sangat Terbiasa', bg: '#dcfce7', fg: '#166534' },
+      { min: 75, label: 'Terbiasa',        bg: '#e8f3eb', fg: '#3b744a' },
+      { min: 50, label: 'Mulai Terbiasa',  bg: '#fdf3e3', fg: '#8a4d12' },
+      { min: 0,  label: 'Belum Terbiasa',  bg: '#fdecea', fg: '#b91c1c' }
+    ];
+
+    if (!window.kaihState) {
+      window.kaihState = {
+        kelasId: '', semester: '', tanggal: '',
+        tab: 'harian', rekapMode: 'bulan', rekapBulan: '',
+        rombelList: [], muridList: [], rows: [],
+        draft: {}, dirty: false, saving: false, _req: 0
+      };
+    }
+
+    function kaihBlank_() { return ['', '', '', '', '', '', '']; }
+    function kaihSettings_() { return (state.dashboard && state.dashboard.settings) || {}; }
+
+    function kaihRombel_() {
+      const ks = window.kaihState;
+      const list = ks.rombelList || [];
+      if (!list.length) return null;
+      return list.find(r => String(r.id) === String(ks.kelasId)) || list[0];
+    }
+
+    function kaihSemester_() { return window.kaihState.semester || kaihSettings_().SemesterAktif || 'Ganjil'; }
+    function kaihTA_() {
+      const rm = kaihRombel_();
+      return (rm && rm.tahunAjaran) || kaihSettings_().TahunAjaranAktif || '';
+    }
+
+    function kaihMurid_() {
+      const rm = kaihRombel_();
+      if (!rm) return [];
+      return (window.kaihState.muridList || []).filter(m =>
+        String(m.kelasId) === String(rm.id) && (m.statusMurid || 'Aktif') === 'Aktif'
+      );
+    }
+
+    function kaihEnsure_(muridId) {
+      const ks = window.kaihState;
+      if (!ks.draft[muridId]) ks.draft[muridId] = { k: kaihBlank_(), catatan: '' };
+      return ks.draft[muridId];
+    }
+
+    function kaihYmd_(d) {
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+
+    function kaihTanggalPanjang_(ymd) {
+      const d = new Date(ymd + 'T00:00:00');
+      if (isNaN(d.getTime())) return ymd || '-';
+      return d.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    }
+
+    function kaihBulanPanjang_(ym) {
+      const d = new Date(ym + '-01T00:00:00');
+      if (isNaN(d.getTime())) return ym || '-';
+      return d.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+    }
+
+    function kaihPredikat_(avg) {
+      if (avg === null || avg === undefined) return null;
+      return KAIH_PREDIKAT.find(p => avg >= p.min) || KAIH_PREDIKAT[KAIH_PREDIKAT.length - 1];
+    }
+
+    function kaihLevel_(pct) {
+      if (pct === null || pct === undefined) return 'none';
+      return pct >= 75 ? 'good' : (pct >= 50 ? 'mid' : 'low');
+    }
+
+    /* ---------- muat data ---------- */
+    function renderKaih() {
+      const ks = window.kaihState;
+      if (!ks.tanggal) ks.tanggal = todayStrClient();
+      if (!ks.rekapBulan) ks.rekapBulan = ks.tanggal.slice(0, 7);
+      document.getElementById('main').innerHTML = '<div class="loading">Memuat data 7KAIH...</div>';
+      fetchKaih_(ks.kelasId);
+    }
+
+    function fetchKaih_(kelasId) {
+      const ks = window.kaihState;
+      const req = ++ks._req;
+      google.script.run
+        .withSuccessHandler(res => {
+          if (req !== ks._req || state.currentMenu !== '7kaih') return;
+          ks.rombelList = (res && res.rombelList) || [];
+          ks.muridList = (res && res.muridList) || [];
+          ks.kelasId = String((res && res.kelasId) || '');
+          ks.rows = (res && res.kaihList) || [];
+          kaihBuildDraft_();
+          renderKaihView_();
+        })
+        .withFailureHandler(err => {
+          if (req !== ks._req || state.currentMenu !== '7kaih') return;
+          document.getElementById('main').innerHTML =
+            `<div class="card" style="padding:24px;color:#b91c1c;">Gagal memuat 7KAIH: ${esc((err && err.message) || err)}</div>`;
+        })
+        .getKaihData(kelasId || '');
+    }
+
+    function kaihBuildDraft_() {
+      const ks = window.kaihState;
+      const rm = kaihRombel_();
+      ks.draft = {};
+      if (rm) {
+        (ks.rows || []).forEach(r => {
+          if (String(r.kelasId) !== String(rm.id) || r.tanggal !== ks.tanggal) return;
+          const k = (r.k || []).slice(0, 7);
+          while (k.length < 7) k.push('');
+          ks.draft[r.muridId] = { k: k, catatan: r.catatan || '' };
+        });
+      }
+      ks.dirty = false;
+    }
+
+    /* ---------- filter & navigasi ---------- */
+    async function onKaihFilter(kind, value) {
+      const ks = window.kaihState;
+      const needConfirm = (kind === 'kelas' || kind === 'tanggal') && ks.dirty;
+      if (needConfirm && !(await angulaConfirm('Ada isian 7KAIH yang belum disimpan. Lanjutkan dan buang perubahan?', 'Perubahan Belum Disimpan'))) {
+        renderKaihView_(); // kembalikan pilihan filter
+        return;
+      }
+      if (kind === 'kelas') {
+        ks.kelasId = value;
+        ks.dirty = false;
+        ks.draft = {};
+        document.getElementById('main').innerHTML = '<div class="loading">Memuat data 7KAIH...</div>';
+        fetchKaih_(value);
+        return;
+      }
+      if (kind === 'tanggal') {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) { renderKaihView_(); return; }
+        ks.tanggal = value;
+        kaihBuildDraft_();
+      } else if (kind === 'semester') {
+        ks.semester = value;
+      }
+      renderKaihView_();
+    }
+
+    function shiftKaihTanggal(delta) {
+      const ks = window.kaihState;
+      const d = new Date((ks.tanggal || todayStrClient()) + 'T00:00:00');
+      d.setDate(d.getDate() + delta);
+      onKaihFilter('tanggal', kaihYmd_(d));
+    }
+
+    function setKaihTab(tab) {
+      window.kaihState.tab = tab;
+      renderKaihView_();
+    }
+
+    function onKaihRekap(kind, value) {
+      const ks = window.kaihState;
+      if (kind === 'mode') ks.rekapMode = value;
+      if (kind === 'bulan' && /^\d{4}-\d{2}$/.test(value)) ks.rekapBulan = value;
+      renderKaihView_();
+    }
+
+    /* ---------- interaksi sel harian (tanpa render ulang tabel) ---------- */
+    function kaihCellText_(v) { return v === 1 ? '✓' : (v === 0 ? '✕' : '·'); }
+    function kaihCellClass_(v) { return 'kaih-cell kaih-cell-' + (v === 1 ? '1' : (v === 0 ? '0' : 'x')); }
+
+    function kaihPaintCell_(muridId, i) {
+      const el = document.getElementById('kaihc_' + muridId + '_' + i);
+      if (!el) return;
+      const v = kaihEnsure_(muridId).k[i];
+      el.className = kaihCellClass_(v);
+      el.textContent = kaihCellText_(v);
+    }
+
+    function kaihRefreshSummary_() {
+      const ks = window.kaihState;
+      const murid = kaihMurid_();
+      let terisi = 0;
+      murid.forEach(m => {
+        const d = ks.draft[m.id];
+        const k = d ? d.k : kaihBlank_();
+        const yes = k.filter(v => v === 1).length;
+        const filled = k.filter(v => v !== '').length;
+        if (filled) terisi++;
+        const el = document.getElementById('kaihScore_' + m.id);
+        if (el) {
+          el.textContent = filled ? (yes + '/7') : '-';
+          el.className = 'kaih-score ' + (filled ? (yes >= 6 ? 'good' : (yes >= 4 ? 'mid' : 'low')) : 'none');
+        }
+      });
+      KAIH_HABITS.forEach((h, i) => {
+        const yes = murid.filter(m => ks.draft[m.id] && ks.draft[m.id].k[i] === 1).length;
+        const el = document.getElementById('kaihFoot_' + i);
+        if (el) el.textContent = yes + '/' + murid.length;
+      });
+      const t = document.getElementById('kaihTerisi');
+      if (t) t.textContent = terisi + ' dari ' + murid.length + ' murid sudah terisi';
+      const b = document.getElementById('kaihDirtyBadge');
+      if (b) b.style.display = ks.dirty ? 'inline-flex' : 'none';
+    }
+
+    function cycleKaihCell(muridId, i) {
+      const ks = window.kaihState;
+      const d = kaihEnsure_(muridId);
+      const cur = d.k[i];
+      d.k[i] = cur === '' ? 1 : (cur === 1 ? 0 : '');
+      ks.dirty = true;
+      kaihPaintCell_(muridId, i);
+      kaihRefreshSummary_();
+    }
+
+    function kaihFillColumn(i) {
+      const ks = window.kaihState;
+      const murid = kaihMurid_();
+      if (!murid.length) return;
+      const allYes = murid.every(m => ks.draft[m.id] && ks.draft[m.id].k[i] === 1);
+      murid.forEach(m => { kaihEnsure_(m.id).k[i] = allYes ? '' : 1; kaihPaintCell_(m.id, i); });
+      ks.dirty = true;
+      kaihRefreshSummary_();
+    }
+
+    function kaihFillRow(muridId) {
+      const ks = window.kaihState;
+      const d = kaihEnsure_(muridId);
+      const allYes = d.k.every(v => v === 1);
+      for (let i = 0; i < 7; i++) { d.k[i] = allYes ? '' : 1; kaihPaintCell_(muridId, i); }
+      ks.dirty = true;
+      kaihRefreshSummary_();
+    }
+
+    function kaihSetCatatan(muridId, val) {
+      const ks = window.kaihState;
+      kaihEnsure_(muridId).catatan = String(val || '').slice(0, 500);
+      if (!ks.dirty) { ks.dirty = true; kaihRefreshSummary_(); }
+    }
+
+    async function kaihKosongkanHari() {
+      const ks = window.kaihState;
+      if (!await angulaConfirm('Kosongkan semua isian 7KAIH pada ' + kaihTanggalPanjang_(ks.tanggal) + '? (Baru terhapus dari spreadsheet setelah Anda klik Simpan.)', 'Kosongkan Isian')) return;
+      ks.draft = {};
+      ks.dirty = true;
+      renderKaihView_();
+    }
+
+    function simpanKaihHarian() {
+      const ks = window.kaihState;
+      const rm = kaihRombel_();
+      if (!rm) { showToast('Belum ada data rombel.', 'error'); return; }
+      if (ks.saving) return;
+
+      const entries = {};
+      kaihMurid_().forEach(m => {
+        const d = ks.draft[m.id];
+        if (!d) return;
+        if (d.k.some(v => v !== '') || String(d.catatan || '').trim()) {
+          entries[m.id] = { k: d.k.slice(0, 7), catatan: d.catatan || '' };
+        }
+      });
+
+      ks.saving = true;
+      showToast('Menyimpan 7KAIH...', 'info');
+      google.script.run
+        .withSuccessHandler(res => {
+          ks.saving = false;
+          ks.dirty = false;
+          if (res && Array.isArray(res.kaihList)) ks.rows = res.kaihList;
+          showToast('7KAIH ' + kaihTanggalPanjang_(ks.tanggal) + ' tersimpan (' + ((res && res.jumlahTersimpan) || 0) + ' murid).', 'success');
+          if (state.currentMenu === '7kaih') renderKaihView_();
+        })
+        .withFailureHandler(err => {
+          ks.saving = false;
+          showToast((err && err.message) || 'Gagal menyimpan 7KAIH', 'error');
+        })
+        .saveKaihHarian({
+          kelasId: rm.id,
+          tahunAjaran: kaihTA_(),
+          semester: kaihSemester_(),
+          tanggal: ks.tanggal,
+          entries: entries
+        });
+    }
+
+    /* ---------- rekap ---------- */
+    function kaihHitungRekap_(rm, murid) {
+      const ks = window.kaihState;
+      const sem = kaihSemester_();
+      const ta = kaihTA_();
+      const rows = (ks.rows || []).filter(r => {
+        if (String(r.kelasId) !== String(rm.id)) return false;
+        if (ks.rekapMode === 'bulan') return String(r.tanggal).slice(0, 7) === ks.rekapBulan;
+        return String(r.semester || 'Ganjil') === String(sem) &&
+          (!r.tahunAjaran || !ta || normStr_(r.tahunAjaran) === normStr_(ta));
+      });
+
+      const agg = {};
+      const hari = {};
+      rows.forEach(r => {
+        const a = agg[r.muridId] || (agg[r.muridId] = { yes: [0, 0, 0, 0, 0, 0, 0], filled: [0, 0, 0, 0, 0, 0, 0], days: 0 });
+        let any = false;
+        (r.k || []).forEach((v, i) => {
+          if (v === '' || v === null || v === undefined) return;
+          any = true;
+          a.filled[i]++;
+          if (v === 1) a.yes[i]++;
+        });
+        if (any) { a.days++; hari[r.tanggal] = true; }
+      });
+
+      const sum = arr => arr.reduce((x, y) => x + y, 0);
+      const perMurid = murid.map(m => {
+        const a = agg[m.id] || { yes: [0, 0, 0, 0, 0, 0, 0], filled: [0, 0, 0, 0, 0, 0, 0], days: 0 };
+        const tf = sum(a.filled);
+        return {
+          murid: m,
+          pct: a.filled.map((f, i) => f ? Math.round(a.yes[i] / f * 100) : null),
+          avg: tf ? Math.round(sum(a.yes) / tf * 100) : null,
+          days: a.days
+        };
+      });
+
+      const kelasPct = KAIH_HABITS.map((h, i) => {
+        let y = 0, f = 0;
+        murid.forEach(m => { const a = agg[m.id]; if (a) { y += a.yes[i]; f += a.filled[i]; } });
+        return f ? Math.round(y / f * 100) : null;
+      });
+
+      return { perMurid: perMurid, kelasPct: kelasPct, totalHari: Object.keys(hari).length };
+    }
+
+    /* ---------- tampilan ---------- */
+    function renderKaihView_() {
+      if (state.currentMenu !== '7kaih') return;
+      document.getElementById('main').innerHTML = renderKaihPage_();
+      kaihRefreshSummary_();
+    }
+
+    function renderKaihPage_() {
+      const ks = window.kaihState;
+      const rm = kaihRombel_();
+
+      const header = `
+        <div class="page-header no-print">
+          <div class="page-title">
+            <h1>${svg('activity', 18)} 7KAIH — 7 Kebiasaan Anak Indonesia Hebat</h1>
+            <div class="page-subtitle">Catat pembiasaan harian murid: bangun pagi, beribadah, berolahraga, makan sehat &amp; bergizi, gemar belajar, bermasyarakat, dan tidur cepat.</div>
+          </div>
+        </div>`;
+
+      if (!rm) {
+        return header + `
+          <div class="card">
+            <div class="card-title">Belum ada rombel</div>
+            <div class="card-subtitle">Tambahkan rombel dan murid terlebih dahulu pada menu Data Rombel dan Data &amp; Foto Murid.</div>
+          </div>`;
+      }
+
+      const sem = kaihSemester_();
+      const ta = kaihTA_();
+      const rombelOptions = (ks.rombelList || []).map(r =>
+        `<option value="${esc(r.id)}" ${String(r.id) === String(rm.id) ? 'selected' : ''}>${esc(r.namaKelas)} • ${esc(r.tahunAjaran)} (${esc(r.semester)})</option>`
+      ).join('');
+
+      const tabs = `
+        <div class="tabs no-print">
+          <button type="button" class="tab-btn ${ks.tab === 'harian' ? 'active' : ''}" onclick="setKaihTab('harian')">${svg('edit', 14)} Input Harian</button>
+          <button type="button" class="tab-btn ${ks.tab === 'rekap' ? 'active' : ''}" onclick="setKaihTab('rekap')">${svg('pie', 14)} Rekap &amp; Predikat</button>
+        </div>`;
+
+      const filters = `
+        <div class="card no-print" style="margin-bottom:16px;">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;">
+            <div>
+              <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:var(--text-muted);">Rombel / Kelas</label>
+              <select class="form-input" onchange="onKaihFilter('kelas', this.value)">${rombelOptions}</select>
+            </div>
+            <div>
+              <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:var(--text-muted);">Semester</label>
+              <select class="form-input" onchange="onKaihFilter('semester', this.value)">
+                <option value="Ganjil" ${sem === 'Ganjil' ? 'selected' : ''}>Ganjil</option>
+                <option value="Genap" ${sem === 'Genap' ? 'selected' : ''}>Genap</option>
+              </select>
+            </div>
+          </div>
+        </div>`;
+
+      const body = ks.tab === 'rekap' ? renderKaihRekap_(rm, ta, sem) : renderKaihHarian_(rm, ta, sem);
+      return header + tabs + filters + body;
+    }
+
+    function renderKaihHarian_(rm, ta, sem) {
+      const ks = window.kaihState;
+      const murid = kaihMurid_();
+
+      const rowsHtml = murid.length ? murid.map((m, idx) => {
+        const d = ks.draft[m.id] || { k: kaihBlank_(), catatan: '' };
+        const cells = KAIH_HABITS.map((h, i) => `
+          <td class="k-c">
+            <button type="button" id="kaihc_${esc(m.id)}_${i}" class="${kaihCellClass_(d.k[i])}"
+              title="${esc(h.nama)} — klik: ✓ terlaksana → ✕ belum → kosong"
+              onclick="cycleKaihCell('${esc(m.id)}', ${i})">${kaihCellText_(d.k[i])}</button>
+          </td>`).join('');
+        return `
+          <tr>
+            <td class="k-no">${idx + 1}</td>
+            <td class="k-nama">
+              <div class="kaih-nama-wrap">
+                <div class="kaih-avatar">${esc((m.namaPesertaDidik || '?').charAt(0).toUpperCase())}</div>
+                <div>
+                  <div style="font-weight:700;color:var(--text-main);font-size:13px;">${esc(m.namaPesertaDidik || '-')}</div>
+                  <div style="font-size:11px;color:var(--text-muted);">NISN: ${esc(m.nisn || '-')}</div>
+                </div>
+              </div>
+            </td>
+            ${cells}
+            <td class="k-skor">
+              <span class="kaih-score none" id="kaihScore_${esc(m.id)}">-</span>
+              <button type="button" class="kaih-fill-btn no-print" title="Isi ✓ semua kebiasaan murid ini / kosongkan" onclick="kaihFillRow('${esc(m.id)}')">✓7</button>
+            </td>
+            <td class="k-cat">
+              <input type="text" class="form-input kaih-note" maxlength="500" placeholder="Catatan (opsional)"
+                value="${esc(d.catatan || '')}" oninput="kaihSetCatatan('${esc(m.id)}', this.value)">
+            </td>
+          </tr>`;
+      }).join('') : `
+          <tr><td colspan="${KAIH_HABITS.length + 4}" style="text-align:center;padding:24px;color:var(--text-muted);">
+            Belum ada murid aktif pada rombel <strong>${esc(rm.namaKelas)}</strong>.
+          </td></tr>`;
+
+      const headCols = KAIH_HABITS.map((h, i) => `
+        <th class="k-hab">
+          <div class="k-hab-no">${h.no}</div>
+          <div class="k-hab-name">${esc(h.nama)}</div>
+          <button type="button" class="kaih-fill-btn no-print" title="Isi ✓ semua murid di kolom ini / kosongkan" onclick="kaihFillColumn(${i})">Semua ✓</button>
+        </th>`).join('');
+
+      const footCols = KAIH_HABITS.map((h, i) => `<td id="kaihFoot_${i}">0/${murid.length}</td>`).join('');
+
+      return `
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
+            <div>
+              <div class="card-title">${esc(rm.namaKelas)} — ${esc(kaihTanggalPanjang_(ks.tanggal))}</div>
+              <div class="card-subtitle">TA ${esc(ta)} &bull; Semester <strong>${esc(sem)}</strong> &bull; <span id="kaihTerisi"></span></div>
+            </div>
+            <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <span class="kaih-dirty" id="kaihDirtyBadge">● Belum disimpan</span>
+              <button type="button" class="btn btn-white" onclick="shiftKaihTanggal(-1)" title="Hari sebelumnya">‹</button>
+              <input type="date" class="form-input" style="width:auto;" value="${esc(ks.tanggal)}" onchange="onKaihFilter('tanggal', this.value)">
+              <button type="button" class="btn btn-white" onclick="shiftKaihTanggal(1)" title="Hari berikutnya">›</button>
+              <button type="button" class="btn btn-white" onclick="onKaihFilter('tanggal', todayStrClient())">Hari Ini</button>
+              <button type="button" class="btn btn-white" onclick="kaihKosongkanHari()">Kosongkan</button>
+              <button type="button" class="btn btn-primary" onclick="simpanKaihHarian()">${svg('check', 15)} Simpan</button>
+            </div>
+          </div>
+
+          <div class="kaih-scroll">
+            <table class="kaih-table">
+              <thead>
+                <tr>
+                  <th class="k-no">No</th>
+                  <th class="k-nama" style="text-align:left;">Nama Murid</th>
+                  ${headCols}
+                  <th class="k-skor">Skor</th>
+                  <th class="k-cat">Catatan</th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+              <tfoot>
+                <tr>
+                  <td class="k-no"></td>
+                  <td class="k-nama">Terlaksana (✓)</td>
+                  ${footCols}
+                  <td></td><td></td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+
+          <div class="kaih-legend">
+            <span><span class="${kaihCellClass_(1)}">✓</span>&nbsp; terlaksana</span>
+            <span><span class="${kaihCellClass_(0)}">✕</span>&nbsp; belum terlaksana</span>
+            <span><span class="${kaihCellClass_('')}">·</span>&nbsp; belum diisi (tidak dihitung di rekap, mis. murid tidak hadir)</span>
+          </div>
+        </div>`;
+    }
+
+    function renderKaihRekap_(rm, ta, sem) {
+      const ks = window.kaihState;
+      const murid = kaihMurid_();
+      const rk = kaihHitungRekap_(rm, murid);
+      const periode = ks.rekapMode === 'bulan' ? kaihBulanPanjang_(ks.rekapBulan) : ('Semester ' + sem + ' TA ' + ta);
+
+      const bars = KAIH_HABITS.map((h, i) => {
+        const p = rk.kelasPct[i];
+        return `
+          <div class="kaih-bar-card">
+            <div class="kaih-bar-top"><span>${h.no}. ${esc(h.nama)}</span><b>${p === null ? '-' : p + '%'}</b></div>
+            <div class="kaih-bar-track"><div class="kaih-bar-fill" style="width:${p === null ? 0 : p}%;"></div></div>
+          </div>`;
+      }).join('');
+
+      const rowsHtml = rk.perMurid.length ? rk.perMurid.map((r, idx) => {
+        const pred = kaihPredikat_(r.avg);
+        const cells = r.pct.map(p => `<td class="k-c"><span class="kaih-pct ${kaihLevel_(p)}">${p === null ? '-' : p + '%'}</span></td>`).join('');
+        return `
+          <tr>
+            <td class="k-no">${idx + 1}</td>
+            <td class="k-nama">
+              <div class="kaih-nama-wrap">
+                <div class="kaih-avatar">${esc((r.murid.namaPesertaDidik || '?').charAt(0).toUpperCase())}</div>
+                <div>
+                  <div style="font-weight:700;color:var(--text-main);font-size:13px;">${esc(r.murid.namaPesertaDidik || '-')}</div>
+                  <div style="font-size:11px;color:var(--text-muted);">NISN: ${esc(r.murid.nisn || '-')}</div>
+                </div>
+              </div>
+            </td>
+            ${cells}
+            <td class="k-skor"><strong>${r.days}</strong></td>
+            <td class="k-skor"><span class="kaih-pct ${kaihLevel_(r.avg)}">${r.avg === null ? '-' : r.avg + '%'}</span></td>
+            <td class="k-skor" style="min-width:130px;">${pred ? `<span class="kaih-pred" style="background:${pred.bg};color:${pred.fg};">${esc(pred.label)}</span>` : '<span style="color:#94a3b8;">Belum ada data</span>'}</td>
+          </tr>`;
+      }).join('') : `
+          <tr><td colspan="${KAIH_HABITS.length + 5}" style="text-align:center;padding:24px;color:var(--text-muted);">
+            Belum ada murid aktif pada rombel <strong>${esc(rm.namaKelas)}</strong>.
+          </td></tr>`;
+
+      const headCols = KAIH_HABITS.map(h => `
+        <th class="k-hab"><div class="k-hab-no">${h.no}</div><div class="k-hab-name" style="margin-bottom:0;">${esc(h.nama)}</div></th>`).join('');
+
+      return `
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
+            <div>
+              <div class="card-title">Rekap 7KAIH — ${esc(rm.namaKelas)}</div>
+              <div class="card-subtitle">${esc(periode)} &bull; <strong>${rk.totalHari}</strong> hari tercatat &bull; persentase = ✓ ÷ jumlah sel yang terisi</div>
+            </div>
+            <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <select class="form-input" style="width:auto;" onchange="onKaihRekap('mode', this.value)">
+                <option value="bulan" ${ks.rekapMode === 'bulan' ? 'selected' : ''}>Per Bulan</option>
+                <option value="semester" ${ks.rekapMode === 'semester' ? 'selected' : ''}>Per Semester</option>
+              </select>
+              ${ks.rekapMode === 'bulan' ? `<input type="month" class="form-input" style="width:auto;" value="${esc(ks.rekapBulan)}" onchange="onKaihRekap('bulan', this.value)">` : ''}
+              <button type="button" class="btn btn-white" onclick="window.print()">${svg('printer', 14)} Cetak</button>
+            </div>
+          </div>
+
+          ${ks.dirty ? `<div class="no-print" style="background:#fdf3e3;color:#8a4d12;border:1px solid #f5b57a;border-radius:10px;padding:8px 12px;font-size:12px;font-weight:600;margin-bottom:12px;">Rekap hanya menghitung data yang sudah tersimpan. Isian harian yang belum disimpan belum ikut dihitung.</div>` : ''}
+
+          <div class="kaih-bars">${bars}</div>
+
+          <div class="kaih-scroll">
+            <table class="kaih-table">
+              <thead>
+                <tr>
+                  <th class="k-no">No</th>
+                  <th class="k-nama" style="text-align:left;">Nama Murid</th>
+                  ${headCols}
+                  <th class="k-skor">Hari Tercatat</th>
+                  <th class="k-skor">Rata-rata</th>
+                  <th class="k-skor">Predikat</th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+
+          <div class="kaih-legend">
+            ${KAIH_PREDIKAT.map(p => `<span><span class="kaih-pred" style="background:${p.bg};color:${p.fg};">${esc(p.label)}</span>&nbsp; ${p.min === 0 ? '< ' + KAIH_PREDIKAT[KAIH_PREDIKAT.length - 2].min + '%' : '≥ ' + p.min + '%'}</span>`).join('')}
+          </div>
+        </div>`;
+    }
+
+</script>

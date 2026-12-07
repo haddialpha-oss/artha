@@ -1,0 +1,576 @@
+<script>
+    /* ======================================================================
+       MENU DOKUMEN: Cover, Jadwal Kelas, Struktur Kelas, Denah Kelas, Inventaris Kelas
+       Tempel isi file ini (tanpa komentar ini juga boleh) di blok skrip utama Index.html,
+       tepat sebelum penutup blok skrip yang paling akhir.
+       ====================================================================== */
+
+    const DOK_MENUS = {
+      'cover':          { title: 'Cover Administrasi Kelas', sub: 'Sampul map/buku administrasi kelas. Judul dan logo bisa diatur, lalu cetak.', portrait: true,  jenis: 'cover' },
+      'jadwal-kelas':   { title: 'Jadwal Kelas',             sub: 'Jadwal pelajaran siap cetak, diambil dari menu Penjadwalan.',                portrait: false, jenis: '' },
+      'struktur-kelas': { title: 'Struktur Kelas',           sub: 'Bagan pengurus kelas dan jadwal piket harian.',                              portrait: true,  jenis: 'struktur' },
+      'denah-kelas':    { title: 'Denah Kelas',              sub: 'Atur posisi tempat duduk murid, lalu cetak.',                                portrait: false, jenis: 'denah' },
+      'inventaris':     { title: 'Inventaris Kelas',         sub: 'Daftar barang/perlengkapan kelas beserta jumlah dan kondisinya.',            portrait: true,  jenis: 'inventaris' }
+    };
+    const DOK_HARI = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'];
+    const DOK_HARI_ALL = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+    const dokState = { menu: '', data: null, kelasId: '', semester: '', pola: 'POLA_1', draft: null, dirty: false, saving: false, req: 0, foto: null };
+
+    /* ---------- CSS (disuntikkan lewat JS) ---------- */
+    (function dokInjectCss_() {
+      const css = [
+        '.rapor-page.dok-land { width: 297mm; min-height: 0; }',
+        '.dok-badge { display: none; align-items: center; font-size: 11.5px; font-weight: 700; color: #8a4d12; background: #fdf3e3; border: 1px solid #f5b57a; border-radius: 999px; padding: 4px 10px; }',
+        '.dok-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; margin-bottom: 8px; align-items: center; }',
+        '.dok-sub { font-size: 12px; font-weight: 800; margin: 14px 0 8px; color: var(--green-dark); }',
+        '.dok-piket { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; }',
+        '.dok-piket-box { border: 1px solid var(--border-light); border-radius: 10px; padding: 8px 10px; background: var(--canvas-bg); }',
+        '.dok-piket-h { font-weight: 800; font-size: 12px; margin-bottom: 6px; }',
+        '.dok-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }',
+        '.dok-chip { display: inline-flex; align-items: center; gap: 4px; background: #e8f1ea; border-radius: 999px; padding: 2px 4px 2px 9px; font-size: 11px; }',
+        '.dok-chip button { border: 0; background: transparent; cursor: pointer; font-size: 14px; line-height: 1; color: #64748b; padding: 0 3px; }',
+        '.dok-idt { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }',
+        '.dok-idt td { padding: 4px 4px; vertical-align: top; }',
+        '.dok-idt td.k { width: 34%; white-space: nowrap; }',
+        '.dok-idt td.s { width: 3%; text-align: center; }',
+        '.dok-idt td.v { font-weight: 700; }',
+        '.dok-bagan { display: flex; flex-direction: column; align-items: center; margin: 6px 0 16px; }',
+        '.dok-bagan-row { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; }',
+        '.dok-node { border: 1.5px solid #0f172a; border-radius: 6px; padding: 6px 12px; min-width: 130px; text-align: center; background: #ffffff; }',
+        '.dok-node b { display: block; font-size: 11.5px; }',
+        '.dok-node span { display: block; font-size: 11px; margin-top: 2px; min-height: 14px; }',
+        '.dok-node.top { background: #e5e7eb; }',
+        '.dok-vl { width: 2px; height: 16px; background: #0f172a; }',
+        '.dok-sign { display: flex; justify-content: space-between; gap: 20px; margin-top: 20px; font-size: 11.5px; text-align: center; page-break-inside: avoid; break-inside: avoid; }',
+        '.dok-sign > div { width: 44%; }',
+        '.dok-sign .sp { height: 56px; display: flex; align-items: center; justify-content: center; }',
+        '.dok-sign .sp img { max-height: 52px; max-width: 130px; object-fit: contain; }',
+        '.dok-board { border: 2px solid #0f172a; text-align: center; font-weight: 800; letter-spacing: 3px; padding: 6px; background: #e5e7eb; margin-bottom: 10px; font-size: 12px; }',
+        '.dok-front { display: flex; align-items: stretch; gap: 8px; margin-bottom: 10px; }',
+        '.dok-front .dok-board { flex: 1; margin-bottom: 0; display: flex; align-items: center; justify-content: center; }',
+        '.dok-guru-box { display: flex; align-items: center; gap: 8px; border: 1.5px solid #0f172a; border-radius: 6px; padding: 5px 10px; background: #ffffff; min-width: 190px; }',
+        '.dok-guru-box img { width: 15mm; height: 18mm; object-fit: cover; border: 1px solid #64748b; border-radius: 3px; }',
+        '.dok-guru-box .nm { font-size: 11.5px; font-weight: 800; line-height: 1.2; }',
+        '.dok-guru-box .nip { font-size: 10.5px; }',
+        '.dok-denah-wrap { overflow-x: auto; }',
+        '.dok-denah-grid { display: grid; gap: 2.5mm; align-items: stretch; }',
+        '.dok-aisle { width: 10mm; }',
+
+        '.dok-seat { position: relative; border: 1.5px solid #0f172a; border-radius: 6px; min-height: 13mm; display: flex; align-items: center; justify-content: center; text-align: center; padding: 1px 2px; font-size: 10px; background: #ffffff; overflow: hidden; }',
+        '.dok-seat-info { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; width: 100%; }',
+        '.dok-seat-info img { width: 9mm; height: 11mm; object-fit: cover; border: 1px solid #94a3b8; border-radius: 3px; }',
+        '.dok-seat-info .nm { font-weight: 700; line-height: 1.12; word-break: break-word; }',
+        '.dok-seat-info .ns { font-size: 8.5px; color: #334155; line-height: 1.05; }',
+        '.dok-seat.empty .dok-seat-info { color: #94a3b8; font-style: italic; }',
+        '.dok-seat select { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; cursor: pointer; }',
+        '.dok-node img.dok-photo { width: 12mm; height: 14mm; object-fit: cover; border: 1px solid #64748b; border-radius: 3px; margin-bottom: 2px; }',
+        '.dok-piket-item { display: flex; align-items: center; gap: 5px; margin: 2px 0; text-align: left; }',
+        '.dok-piket-tbl { table-layout: fixed; }',
+        '.dok-piket-tbl td { overflow-wrap: anywhere; }',
+        '.dok-piket-item img { width: 8mm; height: 9.5mm; object-fit: cover; border: 1px solid #94a3b8; border-radius: 2px; }',
+        '.dok-chip-un { display: inline-block; background: #fdf3e3; border: 1px solid #f5b57a; border-radius: 999px; padding: 2px 9px; font-size: 11px; margin: 2px; }',
+        '.dok-in { width: 100%; box-sizing: border-box; border: 1px dashed #cbd5e1; border-radius: 6px; padding: 4px 6px; font: inherit; background: #ffffff; }',
+        '.dok-in:focus { outline: none; border-color: var(--green-frame); }',
+        '.dok-pr { display: none; white-space: pre-wrap; }',
+        '.dj-mapel { background: #eef6f0; }',
+        '.dj-koku { background: #fdf3e3; }',
+        '.dj-kegiatan { background: #eef2fb; }',
+        '.dj-tbl { width: 100%; border-collapse: collapse; font-size: 11.5px; }',
+        '.dj-tbl th, .dj-tbl td { border: 1px solid #475569; padding: 5px 6px; text-align: center; vertical-align: middle; }',
+        '.dj-tbl thead th { background: #d4d4d4; font-weight: 800; }',
+        '.dj-tbl td.dj-time { white-space: nowrap; font-weight: 700; background: #f8fafc; }',
+        '.dj-tbl td.dj-time small { display: block; font-weight: 600; font-size: 10px; color: #475569; }',
+        '.dj-tbl tr.dj-break td { background: #f1f5f9; font-style: italic; font-weight: 700; letter-spacing: 0.4px; }',
+        '.dj-tbl small { display: block; font-size: 9.5px; color: #475569; }',
+        '@media print {',
+        '  body.dok-print .main-shell { zoom: 1 !important; }',
+        '  .rapor-page.dok-land { width: auto; }',
+        '  .dok-pr { display: block !important; }',
+        '  .dok-seat { background: #ffffff !important; }',
+        '  .dok-seat select { display: none !important; }',
+        '  .dok-seat-info { min-height: 0; }',
+        '  .dok-sign { margin-top: 14px; }',
+        '  .dok-sign .sp { height: 42px; }',
+        '  .dj-tbl { page-break-inside: avoid; break-inside: avoid; }',
+        '  .dj-tbl th, .dj-tbl td { padding: 3px 5px; }',
+        '  .dj-tbl tr:last-child td { border-bottom: 1px solid #475569 !important; }',
+        '  .dok-in { display: none !important; }',
+        '}'
+      ].join('\n');
+      const st = document.createElement('style');
+      st.id = 'dokStyle';
+      st.textContent = css;
+      document.head.appendChild(st);
+    })();
+
+    window.addEventListener('beforeunload', e => {
+      if (dokState.dirty) { e.preventDefault(); e.returnValue = ''; }
+    });
+    window.addEventListener('beforeprint', () => {
+      const cfg = DOK_MENUS[state.currentMenu];
+      if (!cfg) return;
+      document.body.classList.add('dok-print');
+      let st = document.getElementById('dokPageStyle');
+      if (!st) { st = document.createElement('style'); st.id = 'dokPageStyle'; document.head.appendChild(st); }
+      st.textContent = '@media print { @page { size: A4 ' + (cfg.portrait ? 'portrait' : 'landscape') + '; margin: 12mm; } }';
+    });
+    window.addEventListener('afterprint', () => {
+      document.body.classList.remove('dok-print');
+      const st = document.getElementById('dokPageStyle');
+      if (st) st.remove();
+    });
+
+    /* ---------- util ---------- */
+    function dokBolehTinggalkan_() {
+      if (!dokState.dirty) return Promise.resolve(true);
+      return angulaConfirm('Ada perubahan dokumen yang belum disimpan. Tinggalkan tanpa menyimpan?').then(ok => {
+        if (ok) dokState.dirty = false;
+        return ok;
+      });
+    }
+    function dokDirty_() {
+      dokState.dirty = true;
+      const b = document.getElementById('dokDirtyBadge');
+      if (b) b.style.display = 'inline-flex';
+    }
+    function dokClone_(o) { return JSON.parse(JSON.stringify(o)); }
+    function dokClamp_(v, min, max, def) {
+      const n = parseInt(v, 10);
+      return isNaN(n) ? def : Math.max(min, Math.min(max, n));
+    }
+    function dokS_() {
+      const dash = (state.dashboard && state.dashboard.settings) || {};
+      const d = dokState.data || {};
+      return Object.assign({}, dash, d.settings || {}, {
+        LogoUrl: dash.LogoUrl || '', LogoDinasUrl: dash.LogoDinasUrl || '',
+        LogoTutWuriUrl: dash.LogoTutWuriUrl || '', TtdGuruUrl: dash.TtdGuruUrl || '',
+        FotoGuruUrl: dash.FotoGuruUrl || ''
+      });
+    }
+    function dokRm_() { return ((dokState.data && dokState.data.rombelList) || []).find(r => r.id === dokState.kelasId) || null; }
+    function dokTA_() {
+      const rm = dokRm_();
+      return (rm && rm.tahunAjaran) || (dokS_().TahunAjaranAktif || '');
+    }
+    function dokSebutan_() { return normStr_(dokS_().Penugasan) === 'wali kelas' ? 'Wali Kelas' : 'Guru Kelas'; }
+    function dokNamaGuru_() { const rm = dokRm_(); return (rm && rm.waliKelas) || dokS_().NamaGuru || ''; }
+    function dokMurid_() {
+      return ((dokState.data && dokState.data.muridList) || [])
+        .filter(m => m.kelasId === dokState.kelasId && (m.statusMurid || 'Aktif') === 'Aktif')
+        .sort((a, b) => a.namaPesertaDidik.localeCompare(b.namaPesertaDidik, 'id'));
+    }
+    function dokNama_(id) {
+      const m = ((dokState.data && dokState.data.muridList) || []).find(x => x.id === id);
+      return m ? m.namaPesertaDidik : '';
+    }
+    function dokMuridObj_(id) {
+      return ((dokState.data && dokState.data.muridList) || []).find(x => x.id === id) || null;
+    }
+    function dokFotoMurid_(id) {
+      return (dokState.foto && dokState.foto.murid && dokState.foto.murid[id]) || '';
+    }
+    function dokFotoGuru_() {
+      return dokS_().FotoGuruUrl || (dokState.foto && dokState.foto.guru) || '';
+    }
+    function dokHariPiket_(d) {
+      return DOK_HARI_ALL.slice(0, Number(d && d.hari) === 6 ? 6 : 5);
+    }
+    function dokPerluFoto_() {
+      return dokState.menu === 'struktur-kelas' || dokState.menu === 'denah-kelas';
+    }
+    function dokMuatFoto_() {
+      const ds = dokState;
+      if (!dokPerluFoto_() || !ds.kelasId) { ds.foto = null; return; }
+      const req = ds.req, kelas = ds.kelasId, menu = ds.menu;
+      ds.foto = null;
+      google.script.run
+        .withSuccessHandler(res => {
+          if (req !== ds.req || ds.kelasId !== kelas || ds.menu !== menu) return;
+          ds.foto = res || { murid: {} };
+          dokRefreshPreview_();
+        })
+        .withFailureHandler(() => {})
+        .getDokumenFoto(kelas);
+    }
+    function dokOpt_(val, label, sel) { return '<option value="' + esc(val) + '" ' + (sel ? 'selected' : '') + '>' + esc(label) + '</option>'; }
+    function dokMuridOpts_(selId, excludeSet) {
+      return dokOpt_('', '— pilih murid —', !selId) + dokMurid_()
+        .filter(m => m.id === selId || !(excludeSet && excludeSet.has(m.id)))
+        .map(m => dokOpt_(m.id, m.namaPesertaDidik, m.id === selId)).join('');
+    }
+
+    /* ---------- muat data ---------- */
+    function renderDokumen(menuId) {
+      const ds = dokState;
+      ds.menu = menuId;
+      ds.dirty = false;
+      ds.draft = null;
+      document.getElementById('main').innerHTML = '<div class="loading">Memuat ' + esc(DOK_MENUS[menuId].title) + '...</div>';
+      const req = ++ds.req;
+      google.script.run
+        .withSuccessHandler(res => {
+          if (req !== ds.req || state.currentMenu !== menuId) return;
+          ds.data = res || {};
+          const rl = ds.data.rombelList || [];
+          if (!rl.some(r => r.id === ds.kelasId)) ds.kelasId = rl.length ? rl[0].id : '';
+          if (!ds.semester) ds.semester = (ds.data.settings && ds.data.settings.SemesterAktif) || 'Ganjil';
+          dokBuildDraft_();
+          dokView_();
+          dokMuatFoto_();
+        })
+        .withFailureHandler(err => {
+          if (req !== ds.req || state.currentMenu !== menuId) return;
+          document.getElementById('main').innerHTML = '<div class="card" style="color:#b91c1c;">Gagal memuat dokumen: ' + esc((err && err.message) || err) + '</div>';
+        })
+        .getDokumenData();
+    }
+
+    function dokDefault_(jenis) {
+      if (jenis === 'cover') return { judul: 'ADMINISTRASI KELAS', subjudul: '', logo: 'tutwuri' };
+      if (jenis === 'struktur') {
+        const piket = {};
+        DOK_HARI_ALL.forEach(h => { piket[h] = []; });
+        return {
+          pengurus: ['Ketua Kelas', 'Wakil Ketua Kelas', 'Sekretaris', 'Bendahara', 'Seksi Kebersihan', 'Seksi Keamanan'].map(j => ({ jabatan: j, muridId: '' })),
+          piket: piket,
+          hari: 5
+        };
+      }
+      if (jenis === 'denah') return { kolom: 6, baris: 5, lorong: '3', seats: {} };
+      if (jenis === 'inventaris') {
+        return {
+          items: ['Meja Murid', 'Kursi Murid', 'Meja Guru', 'Kursi Guru', 'Papan Tulis', 'Lemari / Rak Buku', 'Jam Dinding', 'Tempat Sampah', 'Sapu', 'Papan Struktur & Jadwal']
+            .map(n => ({ nama: n, jumlah: '', kondisi: 'Baik', ket: '' }))
+        };
+      }
+      return {};
+    }
+    function dokSaved_(jenis) {
+      const ta = dokTA_();
+      return ((dokState.data && dokState.data.docs) || []).find(x => x.kelasId === dokState.kelasId && x.tahunAjaran === ta && x.jenis === jenis) || null;
+    }
+    function dokBuildDraft_() {
+      const ds = dokState;
+      const cfg = DOK_MENUS[ds.menu];
+      ds.dirty = false;
+      if (!cfg || !cfg.jenis || !dokRm_()) { ds.draft = null; return; }
+      const saved = dokSaved_(cfg.jenis);
+      ds.draft = dokClone_(Object.assign({}, dokDefault_(cfg.jenis), saved ? saved.data : {}));
+      if (cfg.jenis === 'struktur') {
+        if (!ds.draft.piket) ds.draft.piket = {};
+        DOK_HARI_ALL.forEach(h => { if (!Array.isArray(ds.draft.piket[h])) ds.draft.piket[h] = []; });
+        if (!Array.isArray(ds.draft.pengurus)) ds.draft.pengurus = [];
+        ds.draft.hari = Number(ds.draft.hari) === 6 ? 6 : 5;
+      }
+      if (cfg.jenis === 'denah' && (!ds.draft.seats || typeof ds.draft.seats !== 'object')) ds.draft.seats = {};
+      if (cfg.jenis === 'inventaris' && !Array.isArray(ds.draft.items)) ds.draft.items = [];
+    }
+
+    /* ---------- kerangka halaman ---------- */
+    function dokView_() {
+      const ds = dokState;
+      const cfg = DOK_MENUS[ds.menu];
+      const main = document.getElementById('main');
+      if (!main || !cfg) return;
+      const edit = !!cfg.jenis;
+      const header = '<div class="page-header no-print"><div class="page-title"><h1>' + esc(cfg.title) + '</h1><div class="page-subtitle">' + esc(cfg.sub) + '</div></div><div class="header-actions">' + (edit ? '<span id="dokDirtyBadge" class="dok-badge" style="' + (ds.dirty ? 'display:inline-flex;' : '') + '">Belum disimpan</span><button class="btn btn-slate" type="button" id="dokBtnSimpan" onclick="dokSimpan()">' + svg('check', 15) + ' Simpan</button>' : '') + '<button class="btn btn-white" type="button" onclick="window.print()">' + svg('printer', 15) + ' Cetak / PDF</button></div></div>';
+      const rl = (ds.data && ds.data.rombelList) || [];
+      if (!rl.length) {
+        main.innerHTML = header + '<div class="card" style="text-align:center;padding:32px;color:var(--text-muted);">Belum ada data Rombel. Tambahkan dulu di menu <strong>Data Rombel</strong>.</div>';
+        return;
+      }
+      let extra = '';
+      if (ds.menu === 'jadwal-kelas') {
+        const adaPola2 = (ds.data.jadwalList || []).some(x => x.kelasId === ds.kelasId && x.polaJadwal === 'POLA_2');
+        extra = '<div class="form-group"><label class="form-label">Semester</label><select class="form-input" onchange="dokState.semester=this.value; dokView_();">' + dokOpt_('Ganjil', 'Ganjil', ds.semester === 'Ganjil') + dokOpt_('Genap', 'Genap', ds.semester === 'Genap') + '</select></div>' + (adaPola2 ? '<div class="form-group"><label class="form-label">Pola Jadwal</label><select class="form-input" onchange="dokState.pola=this.value; dokView_();">' + dokOpt_('POLA_1', 'Pola 1: Fase Intrakurikuler', ds.pola === 'POLA_1') + dokOpt_('POLA_2', 'Pola 2: Blok Kokurikuler', ds.pola === 'POLA_2') + '</select></div>' : '');
+      }
+      main.innerHTML = header + '<div class="card no-print" style="margin-bottom:14px;"><div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));align-items:end;"><div class="form-group"><label class="form-label">Rombel / Kelas</label><select class="form-input" onchange="dokPilihKelas(this.value)">' + rl.map(r => dokOpt_(r.id, r.namaKelas + ' (' + (r.fase || '-') + ' • ' + (r.tahunAjaran || '-') + ')', r.id === ds.kelasId)).join('') + '</select></div>' + extra + '</div></div>' + dokEditor_() + '<div id="dokPreview">' + dokPreviewHtml_() + '</div>';
+    }
+    function dokRefreshPreview_() {
+      const el = document.getElementById('dokPreview');
+      if (el) el.innerHTML = dokPreviewHtml_();
+    }
+    function dokEditor_() {
+      switch (dokState.menu) {
+        case 'cover': return dokCoverEditor_();
+        case 'struktur-kelas': return dokStrukturEditor_();
+        case 'denah-kelas': return dokDenahEditor_();
+        case 'inventaris': return dokInventarisEditor_();
+        default: return '';
+      }
+    }
+    function dokPreviewHtml_() {
+      switch (dokState.menu) {
+        case 'cover': return dokCoverPage_();
+        case 'jadwal-kelas': return dokJadwalPage_();
+        case 'struktur-kelas': return dokStrukturPage_();
+        case 'denah-kelas': return dokDenahPage_();
+        case 'inventaris': return dokInventarisPage_();
+        default: return '';
+      }
+    }
+    function dokPilihKelas(id) {
+      dokBolehTinggalkan_().then(ok => {
+        if (!ok) { dokView_(); return; }
+        dokState.kelasId = id;
+        dokBuildDraft_();
+        dokView_();
+        dokMuatFoto_();
+      });
+    }
+
+    /* ---------- potongan dokumen bersama ---------- */
+    function dokPage_(inner, opts) {
+      const o = opts || {};
+      return '<div class="rapor-stack"><section class="rapor-page ' + (o.fixed ? 'rp-fixed' : '') + ' ' + (o.cover ? 'rp-cover' : '') + ' ' + (DOK_MENUS[dokState.menu].portrait ? '' : 'dok-land') + '">' + inner + '</section></div>';
+    }
+    function dokKop_(judul, sub) {
+      return '<div class="rp-head"><div class="rp-head-t"><b>' + esc(judul) + '</b></div>' + (sub ? '<div style="font-size:11.5px;margin-top:2px;">' + esc(sub) + '</div>' : '') + '</div>';
+    }
+    function dokInfo_(extraRows) {
+      const s = dokS_(), rm = dokRm_();
+      return '<table class="rp-info"><tr><td class="k">Satuan Pendidikan</td><td class="s">:</td><td class="v">' + esc(s.NamaSekolah || '-') + '</td><td class="k">Tahun Ajaran</td><td class="s">:</td><td class="v">' + esc(dokTA_() || '-') + '</td></tr><tr><td class="k">Kelas / Fase</td><td class="s">:</td><td class="v">' + esc(rm.namaKelas) + ' (' + esc(rm.fase || '-') + ')</td><td class="k">' + dokSebutan_() + '</td><td class="s">:</td><td class="v">' + esc(dokNamaGuru_() || '-') + '</td></tr>' + (extraRows || '') + '</table>';
+    }
+    function dokTtd_() {
+      const s = dokS_(), rm = dokRm_();
+      return '<div class="dok-sign"><div><div>Mengetahui,</div><div>Kepala Sekolah</div><div class="sp"></div><div><b><u>' + esc(s.NamaKepsek || '................................') + '</u></b></div><div>NIP. ' + esc(s.NIPKepsek || '-') + '</div></div><div><div>' + esc(s.Kabupaten || '....................') + ', .......................... 20....</div><div>' + esc(dokSebutan_()) + ' ' + esc(rm.namaKelas) + '</div><div class="sp">' + (s.TtdGuruUrl ? '<img src="' + esc(s.TtdGuruUrl) + '" alt="">' : '') + '</div><div><b><u>' + esc(dokNamaGuru_() || '................................') + '</u></b></div><div>NIP. ' + esc(s.NIP || '-') + '</div></div></div>';
+    }
+
+    /* ---------- simpan ---------- */
+    function dokSimpan() {
+      const ds = dokState;
+      const cfg = DOK_MENUS[ds.menu];
+      const rm = dokRm_();
+      if (ds.saving || !cfg || !cfg.jenis || !rm || !ds.draft) return;
+      const data = dokClone_(ds.draft);
+      if (cfg.jenis === 'denah') {
+        const cols = dokClamp_(data.kolom, 1, 10, 6), rows = dokClamp_(data.baris, 1, 10, 5);
+        Object.keys(data.seats).forEach(k => {
+          const p = k.split('_');
+          if (Number(p[0]) > rows || Number(p[1]) > cols || !data.seats[k]) delete data.seats[k];
+        });
+      }
+      if (cfg.jenis === 'inventaris') data.items = data.items.filter(it => String(it.nama || '').trim() !== '');
+      const btn = document.getElementById('dokBtnSimpan');
+      if (btn) btn.disabled = true;
+      ds.saving = true;
+      const menuId = ds.menu, kelasId = ds.kelasId;
+      google.script.run
+        .withSuccessHandler(res => {
+          ds.saving = false;
+          if (res && Array.isArray(res.docs)) ds.data.docs = res.docs;
+          if (ds.menu === menuId && ds.kelasId === kelasId) {
+            ds.draft = data;
+            ds.dirty = false;
+            dokView_();
+          }
+          showToast('Dokumen tersimpan.', 'success');
+        })
+        .withFailureHandler(err => {
+          ds.saving = false;
+          const b = document.getElementById('dokBtnSimpan');
+          if (b) b.disabled = false;
+          showToast('Gagal menyimpan: ' + ((err && err.message) || err), 'error');
+        })
+        .saveDokumen({ kelasId: kelasId, tahunAjaran: dokTA_(), jenis: cfg.jenis, data: data });
+    }
+
+    /* ======================= 1. COVER ======================= */
+    function dokCoverEditor_() {
+      const d = dokState.draft || {};
+      return '<div class="card no-print" style="margin-bottom:14px;"><div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));"><div class="form-group"><label class="form-label">Judul Dokumen</label><input class="form-input" value="' + esc(d.judul || '') + '" oninput="dokCover(\'judul\', this.value)"></div><div class="form-group"><label class="form-label">Sub-judul (kosong = nama kelas)</label><input class="form-input" value="' + esc(d.subjudul || '') + '" placeholder="mis. KELAS 3 SD" oninput="dokCover(\'subjudul\', this.value)"></div><div class="form-group"><label class="form-label">Logo</label><select class="form-input" onchange="dokCover(\'logo\', this.value)">' + dokOpt_('tutwuri', 'Tut Wuri Handayani', d.logo === 'tutwuri') + dokOpt_('sekolah', 'Logo Sekolah', d.logo === 'sekolah') + dokOpt_('dinas', 'Logo Dinas Pendidikan', d.logo === 'dinas') + '</select></div></div></div>';
+    }
+    function dokCover(f, v) {
+      if (!dokState.draft) return;
+      dokState.draft[f] = v;
+      dokDirty_();
+      dokRefreshPreview_();
+    }
+    function dokCoverPage_() {
+      const d = dokState.draft || dokDefault_('cover'), s = dokS_(), rm = dokRm_();
+      const pil = { tutwuri: ['LogoTutWuriUrl', 'Logo Tut Wuri Handayani'], sekolah: ['LogoUrl', 'Logo Sekolah'], dinas: ['LogoDinasUrl', 'Logo Dinas Pendidikan Daerah'] }[d.logo] || ['LogoTutWuriUrl', 'Logo Tut Wuri Handayani'];
+      const logo = s[pil[0]] ? '<img class="rc-logo" src="' + esc(s[pil[0]]) + '" alt="' + esc(pil[1]) + '">' : '<div class="rc-logo-ph">' + esc(pil[1]) + '<br>Unggah di Profil Sekolah &amp; Guru</div>';
+      const alamat = [s.AlamatSekolah, s.Desa, s.Kecamatan, s.Kabupaten].filter(Boolean).join(', ') || '-';
+      const baris = [['Nama Sekolah', s.NamaSekolah], ['NPSN', s.NPSN], ['Alamat', alamat], ['Kelas / Fase', rm.namaKelas + (rm.fase ? ' / ' + rm.fase : '')], ['Tahun Ajaran', dokTA_()], [dokSebutan_(), dokNamaGuru_()], ['NIP', s.NIP]];
+      return dokPage_('<div><div class="rc-kicker">TAHUN AJARAN ' + esc(dokTA_() || '....') + '</div><div class="rc-title">' + esc((d.judul || 'ADMINISTRASI KELAS').toUpperCase()) + '</div><div class="rc-sekolah">' + esc((d.subjudul || ('KELAS ' + rm.namaKelas)).toUpperCase()) + '</div></div>' + logo + '<div class="rc-idwrap"><table class="dok-idt">' + baris.map(r => '<tr><td class="k">' + esc(r[0]) + '</td><td class="s">:</td><td class="v">' + esc(r[1] || '-') + '</td></tr>').join('') + '</table></div><div class="rc-foot"><b>' + esc((s.NamaSekolah || 'NAMA SEKOLAH').toUpperCase()) + '</b><b>' + esc((s.Kabupaten || '').toUpperCase()) + '</b></div>', { fixed: true, cover: true });
+    }
+
+    /* ======================= 2. JADWAL KELAS ======================= */
+    function dokJadwalFind_() {
+      const ds = dokState, ta = dokTA_();
+      const list = (ds.data.jadwalList || []).filter(x => x.kelasId === ds.kelasId && x.semester === ds.semester && x.polaJadwal === ds.pola);
+      return list.find(x => x.tahunAjaran === ta) || list[0] || null;
+    }
+    function dokJadwalPage_() {
+      const ds = dokState, rm = dokRm_();
+      const j = dokJadwalFind_();
+      if (!j) {
+        return '<div class="card no-print" style="text-align:center;padding:30px;color:var(--text-muted);">Belum ada jadwal tersimpan untuk <strong>' + esc(rm.namaKelas) + '</strong> semester <strong>' + esc(ds.semester) + '</strong>.<br><br><button class="btn btn-primary" type="button" onclick="selectMenu(\'penjadwalan\')">Susun di menu Penjadwalan</button></div>';
+      }
+      const cfg = Object.assign({}, getDefaultJadwalConfig(rm), j.config || {});
+      const days = Array.isArray(cfg.days) && cfg.days.length ? cfg.days : DOK_HARI;
+      const grid = j.grid || {};
+      // Jangan sampai baris JP terakhir hilang bila grid berisi JP melebihi jpPerDay pada config.
+      let jpMax = Math.max(1, Math.min(14, Number(cfg.jpPerDay) || 9));
+      Object.keys(grid).forEach(k => {
+        const n = Number(String(k).slice(String(k).lastIndexOf('_') + 1));
+        if (!isNaN(n) && n > jpMax && n <= 14) jpMax = n;
+      });
+      const slots = buildTimeSlots(Object.assign({}, cfg, { jpPerDay: jpMax }));
+      const skip = {};
+      const body = slots.map((sl, ri) => {
+        if (sl.type === 'BREAK') {
+          return '<tr class="dj-break"><td class="dj-time">' + esc(sl.start) + '–' + esc(sl.end) + '</td><td colspan="' + days.length + '">' + esc(sl.label) + '</td></tr>';
+        }
+        const tds = days.map(day => {
+          if (skip[day + '_' + ri]) return '';
+          const cell = grid[day + '_' + sl.jpNumber];
+          if (!cell || !cell.nama) return '<td></td>';
+          let span = 1;
+          for (let k = ri + 1; k < slots.length; k++) {
+            if (slots[k].type !== 'JP') break;
+            const c2 = grid[day + '_' + slots[k].jpNumber];
+            if (c2 && c2.nama === cell.nama && c2.tipe === cell.tipe && (c2.kode || '') === (cell.kode || '')) { span++; skip[day + '_' + k] = true; } else break;
+          }
+          const cls = cell.tipe === 'KEGIATAN' ? 'dj-kegiatan' : (cell.jenis === 'Kokurikuler' ? 'dj-koku' : 'dj-mapel');
+          return '<td rowspan="' + span + '" class="' + cls + '"><b>' + esc(cell.nama) + '</b>' + (cell.kode && cell.tipe !== 'KEGIATAN' ? '<small>' + esc(cell.kode) + '</small>' : '') + '</td>';
+        }).join('');
+        return '<tr><td class="dj-time">JP ' + sl.jpNumber + '<small>' + esc(sl.start) + ' – ' + esc(sl.end) + '</small></td>' + tds + '</tr>';
+      }).join('');
+      const sub = 'Semester ' + ds.semester + (ds.pola === 'POLA_2' ? ' • Pola 2: Blok Kokurikuler' : '');
+      return dokPage_(dokKop_('JADWAL PELAJARAN', sub) + dokInfo_() + '<table class="dj-tbl"><thead><tr><th style="width:105px;">JAM / WAKTU</th>' + days.map(d => '<th>' + esc(d.toUpperCase()) + '</th>').join('') + '</tr></thead><tbody>' + body + '</tbody></table>' + dokTtd_());
+    }
+
+    /* ======================= 3. STRUKTUR KELAS ======================= */
+    function dokStrukturEditor_() {
+      const d = dokState.draft;
+      if (!d) return '';
+      const days = dokHariPiket_(d);
+      const pengurusRows = d.pengurus.map((p, i) => '<div class="dok-row"><input class="form-input" value="' + esc(p.jabatan || '') + '" placeholder="Jabatan" oninput="dokPeng(' + i + ', \'jabatan\', this.value)"><select class="form-input" onchange="dokPeng(' + i + ', \'muridId\', this.value)">' + dokMuridOpts_(p.muridId) + '</select><button class="btn btn-danger btn-sm" type="button" onclick="dokPengHapus(' + i + ')" title="Hapus">' + svg('trash', 13) + '</button></div>').join('');
+      const piketBoxes = days.map(h => {
+        const lain = {};
+        days.forEach(hh => { if (hh !== h) d.piket[hh].forEach(id => { lain[id] = true; }); });
+        const opts = dokMurid_()
+          .map(m => '<option value="' + esc(m.id) + '"' + (d.piket[h].indexOf(m.id) !== -1 ? ' disabled' : '') + '>' + esc(m.namaPesertaDidik + (lain[m.id] ? ' (piket hari lain)' : '')) + '</option>')
+          .join('');
+        return '<div class="dok-piket-box"><div class="dok-piket-h">' + h + ' <small>(' + d.piket[h].length + ')</small></div><div class="dok-chips">' + d.piket[h].map((id, k) => '<span class="dok-chip">' + esc(dokNama_(id) || '(murid dihapus)') + '<button type="button" onclick="dokPiketHapus(\'' + h + '\', ' + k + ')">×</button></span>').join('') + '</div><select class="form-input" onchange="dokPiketTambah(\'' + h + '\', this.value)"><option value="">— pilih murid —</option>' + opts + '</select></div>';
+      }).join('');
+      return '<div class="card no-print" style="margin-bottom:14px;"><div class="dok-sub" style="margin-top:0;">Pengurus Kelas</div><div style="font-size:11.5px;color:var(--text-muted);margin-bottom:8px;">Dua jabatan pertama tampil sejajar tepat di bawah ' + esc(dokSebutan_()) + '; jabatan lainnya di baris berikutnya.</div>' + pengurusRows + '<button class="btn btn-white btn-sm" type="button" onclick="dokPengTambah()">' + svg('plus', 13) + ' Tambah Jabatan</button><div class="dok-sub">Jadwal Piket</div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-bottom:10px;"><div class="form-group" style="margin:0;min-width:190px;"><label class="form-label">Jumlah Hari Piket</label><select class="form-input" onchange="dokPiketHari(this.value)">' + dokOpt_('5', '5 hari (Senin–Jumat)', Number(d.hari) !== 6) + dokOpt_('6', '6 hari (Senin–Sabtu)', Number(d.hari) === 6) + '</select></div><button class="btn btn-white btn-sm" type="button" onclick="dokPiketAuto()">Bagi Otomatis (urut abjad)</button><button class="btn btn-white btn-sm" type="button" onclick="dokPiketKosong()">Kosongkan Piket</button></div><div class="dok-piket">' + piketBoxes + '</div></div>';
+    }
+    function dokPeng(i, f, v) {
+      const p = dokState.draft.pengurus[i];
+      if (!p) return;
+      p[f] = v;
+      dokDirty_();
+      dokRefreshPreview_();
+    }
+    function dokPengTambah() { dokState.draft.pengurus.push({ jabatan: '', muridId: '' }); dokDirty_(); dokView_(); }
+    function dokPengHapus(i) { dokState.draft.pengurus.splice(i, 1); dokDirty_(); dokView_(); }
+    function dokPiketHari(v) { dokState.draft.hari = Number(v) === 6 ? 6 : 5; dokDirty_(); dokView_(); }
+    function dokPiketTambah(h, id) { if (!id) return; dokState.draft.piket[h].push(id); dokDirty_(); dokView_(); }
+    function dokPiketHapus(h, k) { dokState.draft.piket[h].splice(k, 1); dokDirty_(); dokView_(); }
+    function dokPiketKosong() { dokHariPiket_(dokState.draft).forEach(h => { dokState.draft.piket[h] = []; }); dokDirty_(); dokView_(); }
+    function dokPiketAuto() {
+      const days = dokHariPiket_(dokState.draft);
+      days.forEach(h => { dokState.draft.piket[h] = []; });
+      const ids = dokMurid_().map(m => m.id);
+      let i = 0;
+      // Setiap hari dapat minimal satu petugas; bila murid lebih sedikit daripada hari,
+      // murid yang sama boleh piket lebih dari sekali.
+      days.forEach(h => { if (ids.length) { dokState.draft.piket[h].push(ids[i % ids.length]); i++; } });
+      for (; i < ids.length; i++) dokState.draft.piket[days[i % days.length]].push(ids[i]);
+      dokDirty_(); dokView_();
+    }
+    function dokStrukturPage_() {
+      const d = dokState.draft || dokDefault_('struktur'), rm = dokRm_(), s = dokS_();
+      const days = dokHariPiket_(d);
+      const node = p => {
+        const foto = p.muridId ? dokFotoMurid_(p.muridId) : '';
+        return '<div class="dok-node">' + (foto ? '<img class="dok-photo" src="' + esc(foto) + '" alt="">' : '') + '<b>' + esc(p.jabatan || '...') + '</b><span>' + esc(dokNama_(p.muridId) || '..............') + '</span></div>';
+      };
+      const baris1 = d.pengurus.slice(0, 2), sisa = d.pengurus.slice(2);
+      const fotoGuru = dokFotoGuru_();
+      const guruNode = '<div class="dok-node top">' + (fotoGuru ? '<img class="dok-photo" src="' + esc(fotoGuru) + '" alt="">' : '') + '<b>' + esc(dokSebutan_()) + ' ' + esc(rm.namaKelas) + '</b><span>' + esc(dokNamaGuru_() || '..............') + '</span>' + (s.NIP ? '<span style="font-size:10px;">NIP. ' + esc(s.NIP) + '</span>' : '') + '</div>';
+      const bagan = '<div class="dok-bagan"><div class="dok-bagan-row">' + guruNode + '</div>' + (baris1.length ? '<div class="dok-vl"></div><div class="dok-bagan-row">' + baris1.map(node).join('') + '</div>' : '') + (sisa.length ? '<div class="dok-vl"></div><div class="dok-bagan-row">' + sisa.map(node).join('') + '</div>' : '') + '</div>';
+      const maks = Math.max(1, ...days.map(h => d.piket[h].length));
+      const piketRows = Array.from({ length: maks }, (_, i) => '<tr>' + days.map(h => {
+        const id = d.piket[h][i];
+        if (!id) return '<td>&nbsp;</td>';
+        const foto = dokFotoMurid_(id);
+        return '<td><div class="dok-piket-item">' + (foto ? '<img src="' + esc(foto) + '" alt="">' : '') + '<span>' + (i + 1) + '. ' + esc(dokNama_(id)) + '</span></div></td>';
+      }).join('') + '</tr>').join('');
+      return dokPage_(dokKop_('STRUKTUR ORGANISASI KELAS') + dokInfo_() + bagan + '<div class="rp-h">Jadwal Piket Harian</div><div class="rp-blk"><table class="rp-tbl dok-piket-tbl"><thead><tr>' + days.map(h => '<th>' + h + '</th>').join('') + '</tr></thead><tbody>' + piketRows + '</tbody></table></div>' + dokTtd_());
+    }
+
+    /* ======================= 4. DENAH KELAS ======================= */
+    function dokLorong_(str, cols) {
+      // Lorong tiap N kolom: N, 2N, 3N, ... (tidak setelah kolom terakhir). 0/kosong = tanpa lorong.
+      const set = new Set();
+      const k = parseInt(String(str || '').split(/[\s,;]+/)[0], 10);
+      if (!isNaN(k) && k >= 1) for (let c = k; c < cols; c += k) set.add(c);
+      return set;
+    }
+    function dokDenahEditor_() {
+      const d = dokState.draft;
+      if (!d) return '';
+      const total = dokMurid_().length;
+      const cols = dokClamp_(d.kolom, 1, 10, 6), rows = dokClamp_(d.baris, 1, 10, 5);
+      const seated = new Set();
+      Object.keys(d.seats).forEach(k => { const p = k.split('_'); if (Number(p[0]) <= rows && Number(p[1]) <= cols && d.seats[k]) seated.add(d.seats[k]); });
+      const belum = dokMurid_().filter(m => !seated.has(m.id));
+      return '<div class="card no-print" style="margin-bottom:14px;"><div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));align-items:end;"><div class="form-group"><label class="form-label">Jumlah Kolom (1–10)</label><input type="number" min="1" max="10" class="form-input" value="' + cols + '" onchange="dokDenahSet(\'kolom\', this.value)"></div><div class="form-group"><label class="form-label">Jumlah Baris (1–10)</label><input type="number" min="1" max="10" class="form-input" value="' + rows + '" onchange="dokDenahSet(\'baris\', this.value)"></div><div class="form-group"><label class="form-label">Lorong setiap … kolom (0 = tanpa)</label><input type="number" min="0" max="9" class="form-input" value="' + (parseInt(d.lorong, 10) || 0) + '" onchange="dokDenahSet(\'lorong\', this.value)"></div></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;"><button class="btn btn-white btn-sm" type="button" onclick="dokDenahIsi(false)">' + svg('plus', 13) + ' Isi Urut Abjad</button><button class="btn btn-white btn-sm" type="button" onclick="dokDenahIsi(true)">' + svg('activity', 13) + ' Acak Tempat Duduk</button><button class="btn btn-white btn-sm" type="button" onclick="dokDenahKosong()">' + svg('trash', 13) + ' Kosongkan</button></div><div style="font-size:12px;color:var(--text-muted);margin-top:10px;">Klik meja pada pratinjau untuk memilih murid. Meja menampilkan foto (bila muat), nama, dan NISN; lorong diterapkan pada semua baris meja.</div><div style="font-size:12px;color:var(--text-muted);margin-top:10px;">Murid aktif: <b>' + total + '</b> • Sudah duduk: <b>' + seated.size + '</b> • Kapasitas: <b>' + (rows * cols) + '</b></div>' + (belum.length ? '<div style="margin-top:6px;"><span style="font-size:11.5px;font-weight:700;">Belum dapat tempat:</span> ' + belum.map(m => '<span class="dok-chip-un">' + esc(m.namaPesertaDidik) + '</span>').join('') + '</div>' : '') + '</div>';
+    }
+    function dokDenahSet(f, v) { dokState.draft[f] = f === 'lorong' ? String(v || '') : dokClamp_(v, 1, 10, f === 'kolom' ? 6 : 5); dokDirty_(); dokView_(); }
+    function dokDenahIsi(acak) { const d = dokState.draft; const cols = dokClamp_(d.kolom, 1, 10, 6), rows = dokClamp_(d.baris, 1, 10, 5); const murid = dokMurid_().map(m => m.id); if (acak) { for (let i = murid.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = murid[i]; murid[i] = murid[j]; murid[j] = t; } } d.seats = {}; let n = 0; for (let r = 1; r <= rows; r++) for (let c = 1; c <= cols; c++) { if (n < murid.length) d.seats[r + '_' + c] = murid[n++]; } if (murid.length > rows * cols) showToast('Kapasitas kurang: tambah kolom/baris agar semua murid kebagian tempat.', 'error'); dokDirty_(); dokView_(); }
+    function dokDenahKosong() { dokState.draft.seats = {}; dokDirty_(); dokView_(); }
+    function dokSeat(r, c, id) { const seats = dokState.draft.seats; if (id) Object.keys(seats).forEach(k => { if (seats[k] === id) delete seats[k]; }); if (id) seats[r + '_' + c] = id; else delete seats[r + '_' + c]; dokDirty_(); dokView_(); }
+    function dokDenahSeatWidth_(cols, lorong) {
+      // Perkiraan lebar meja (mm) pada A4 landscape: 297mm dikurangi padding halaman 30mm.
+      const aisles = lorong.size, gaps = (cols + aisles - 1) * 2.5;
+      return (267 - (aisles * 10) - gaps) / cols;
+    }
+    function dokDenahPage_() {
+      const d = dokState.draft || dokDefault_('denah');
+      const cols = dokClamp_(d.kolom, 1, 10, 6), rows = dokClamp_(d.baris, 1, 10, 5);
+      const lorong = dokLorong_(d.lorong, cols);
+      // Foto hanya ditampilkan bila meja cukup lebar; kalau tidak, cukup nama + NISN.
+      const fotoOk = dokDenahSeatWidth_(cols, lorong) >= 27 && rows <= 5;
+      const murid = dokMurid_();
+      const tracks = [];
+      for (let c = 1; c <= cols; c++) { tracks.push('minmax(0,1fr)'); if (lorong.has(c)) tracks.push('10mm'); }
+      const cells = Array.from({ length: rows }, (_, ri) => {
+        const r = ri + 1;
+        let out = '';
+        for (let c = 1; c <= cols; c++) {
+          const id = d.seats[r + '_' + c] || '';
+          const m = id ? dokMuridObj_(id) : null;
+          const foto = id && fotoOk ? dokFotoMurid_(id) : '';
+          const info = m
+            ? '<div class="dok-seat-info">' + (foto ? '<img src="' + esc(foto) + '" alt="">' : '') + '<div class="nm">' + esc(m.namaPesertaDidik) + '</div>' + (m.nisn ? '<div class="ns">NISN ' + esc(m.nisn) + '</div>' : '') + '</div>'
+            : '<div class="dok-seat-info">— kosong —</div>';
+          const opts = dokOpt_('', '— kosong —', !id) + murid.map(x => dokOpt_(x.id, x.namaPesertaDidik, x.id === id)).join('');
+          out += '<div class="dok-seat' + (m ? '' : ' empty') + '">' + info + '<select onchange="dokSeat(' + r + ', ' + c + ', this.value)">' + opts + '</select></div>';
+          if (lorong.has(c)) out += '<div class="dok-aisle"></div>';
+        }
+        return out;
+      }).join('');
+      const s = dokS_();
+      const fotoGuru = dokFotoGuru_();
+      const guruBox = '<div class="dok-guru-box">' + (fotoGuru ? '<img src="' + esc(fotoGuru) + '" alt="">' : '') + '<div><div class="nm">' + esc(dokNamaGuru_() || '..............') + '</div><div class="nip">NIP. ' + esc(s.NIP || '-') + '</div></div></div>';
+      return dokPage_(dokKop_('DENAH TEMPAT DUDUK') + dokInfo_() + '<div class="dok-front"><div class="dok-board">PAPAN TULIS</div>' + guruBox + '</div><div class="dok-denah-wrap"><div class="dok-denah-grid" style="grid-template-columns:' + tracks.join(' ') + ';">' + cells + '</div></div>' + dokTtd_());
+    }
+
+    /* ======================= 5. INVENTARIS KELAS ======================= */
+    function dokInventarisEditor_() { return '<div class="card no-print" style="margin-bottom:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;"><button class="btn btn-white btn-sm" type="button" onclick="dokInvTambah()">' + svg('plus', 13) + ' Tambah Baris</button><span style="font-size:12px;color:var(--text-muted);">Isi langsung pada tabel di bawah, lalu klik Simpan. Baris tanpa nama barang tidak ikut tersimpan.</span></div>'; }
+    function dokInv(el, i, f) { const it = dokState.draft.items[i]; if (!it) return; it[f] = el.value; const sp = el.parentNode.querySelector('.dok-pr'); if (sp) sp.textContent = el.value; dokDirty_(); if (f === 'jumlah') dokInvTotal_(); }
+    function dokInvTotal_() { const el = document.getElementById('dokInvTotal'); if (el) el.textContent = dokState.draft.items.reduce((a, it) => a + (Number(it.jumlah) || 0), 0); }
+    function dokInvTambah() { dokState.draft.items.push({ nama: '', jumlah: '', kondisi: 'Baik', ket: '' }); dokDirty_(); dokView_(); }
+    function dokInvHapus(i) { dokState.draft.items.splice(i, 1); dokDirty_(); dokView_(); }
+    function dokInventarisPage_() {
+      const d = dokState.draft || dokDefault_('inventaris');
+      const inp = (type, val, i, f) => '<input class="dok-in" type="' + type + '" ' + (type === 'number' ? 'min="0"' : '') + ' value="' + esc(val) + '" oninput="dokInv(this, ' + i + ', \'' + f + '\')"><span class="dok-pr">' + esc(val) + '</span>';
+      const rows = d.items.map((it, i) => '<tr><td class="rp-c">' + (i + 1) + '</td><td>' + inp('text', it.nama, i, 'nama') + '</td><td class="rp-c">' + inp('number', it.jumlah, i, 'jumlah') + '</td><td class="rp-c"><select class="dok-in" onchange="dokInv(this, ' + i + ', \'kondisi\')">' + ['Baik', 'Rusak Ringan', 'Rusak Berat'].map(k => dokOpt_(k, k, it.kondisi === k)).join('') + '</select><span class="dok-pr">' + esc(it.kondisi) + '</span></td><td>' + inp('text', it.ket, i, 'ket') + '</td><td class="rp-c no-print"><button class="btn btn-danger btn-sm" type="button" onclick="dokInvHapus(' + i + ')" title="Hapus baris">' + svg('trash', 13) + '</button></td></tr>').join('');
+      const total = d.items.reduce((a, it) => a + (Number(it.jumlah) || 0), 0);
+      return dokPage_(dokKop_('INVENTARIS KELAS') + dokInfo_() + '<div class="rp-blk"><table class="rp-tbl"><thead><tr><th style="width:5%;">No</th><th>Nama Barang</th><th style="width:11%;">Jumlah</th><th style="width:18%;">Kondisi</th><th style="width:26%;">Keterangan</th><th class="no-print" style="width:7%;"></th></tr></thead><tbody>' + rows + '<tr><td colspan="2" class="rp-c"><b>Total</b></td><td class="rp-c"><b id="dokInvTotal">' + total + '</b></td><td colspan="2"></td><td class="no-print"></td></tr></tbody></table></div>' + dokTtd_());
+    }
+</script>

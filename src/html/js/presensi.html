@@ -1,0 +1,755 @@
+<script>
+    /* ================= PRESENSI (GAYA 7KAIH: INPUT HARIAN + REKAP & PREDIKAT) ================= */
+    // Model data TIDAK berubah (sesiList + records), jadi backend savePresensiMatrix / getPresensiData & Jurnal Kelas tetap kompatibel.
+    const PRES_STATUS = [
+      { kode: 'H', nama: 'Hadir', color: '#519362' },
+      { kode: 'S', nama: 'Sakit', color: '#d97706' },
+      { kode: 'I', nama: 'Izin',  color: '#2563eb' },
+      { kode: 'A', nama: 'Alpa',  color: '#dc2626' }
+    ];
+
+    // Ambang predikat kehadiran (% hadir). Ubah di sini bila sekolah memakai skala lain.
+    const PRES_PREDIKAT = [
+      { min: 95, label: 'Sangat Baik',     bg: '#dcfce7', fg: '#166534' },
+      { min: 85, label: 'Baik',            bg: '#e8f3eb', fg: '#3b744a' },
+      { min: 75, label: 'Cukup',           bg: '#fdf3e3', fg: '#8a4d12' },
+      { min: 0,  label: 'Perlu Perhatian', bg: '#fdecea', fg: '#b91c1c' }
+    ];
+
+    if (!window.presensiState) {
+      window.presensiState = {
+        kelasId: '',
+        semester: 'Ganjil',
+        sesiList: [],
+        records: {},
+        tab: 'harian',
+        tanggal: '',
+        sesiId: '',
+        rekapMode: 'semester',
+        rekapBulan: '',
+        _loadedKelas: '',
+        _loadedSem: ''
+      };
+    }
+
+    function getPresensiSemesterAktif() {
+      return (window.presensiState && window.presensiState.semester) ||
+        (state && (state.kkSemester || state.semesterAktif)) ||
+        'Ganjil';
+    }
+
+    function getPresensiRombelAktif() {
+      const list = state.listRombel || [];
+      if (!list.length) return null;
+      if (!window.presensiState.kelasId) {
+        window.presensiState.kelasId = String(list[0].id);
+      }
+      return list.find(r => String(r.id) === String(window.presensiState.kelasId)) || list[0];
+    }
+
+    function formatTanggalPendek_(tglStr) {
+      if (!tglStr) return '-';
+      const d = new Date(tglStr + 'T00:00:00');
+      if (isNaN(d.getTime())) return String(tglStr);
+      const bulan = ['JAN', 'FEB', 'MAR', 'APR', 'MEI', 'JUN', 'JUL', 'AGU', 'SEP', 'OKT', 'NOV', 'DES'];
+      const dd = String(d.getDate()).padStart(2, '0');
+      const mmm = bulan[d.getMonth()] || '';
+      const yy = String(d.getFullYear()).slice(-2);
+      return dd + ' ' + mmm + ' ' + yy;
+    }
+
+    function presYmd_(d) {
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+
+    function presTanggalPanjang_(ymd) {
+      const d = new Date(ymd + 'T00:00:00');
+      if (isNaN(d.getTime())) return ymd || '-';
+      return d.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    }
+
+    function presBulanPanjang_(ym) {
+      const d = new Date(ym + '-01T00:00:00');
+      if (isNaN(d.getTime())) return ym || '-';
+      return d.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+    }
+
+    function presPredikat_(pct) {
+      if (pct === null || pct === undefined) return null;
+      return PRES_PREDIKAT.find(p => pct >= p.min) || PRES_PREDIKAT[PRES_PREDIKAT.length - 1];
+    }
+
+    function presLevel_(pct) {
+      if (pct === null || pct === undefined) return 'none';
+      return pct >= 85 ? 'good' : (pct >= 75 ? 'mid' : 'low');
+    }
+
+    function presMurid_(rm) {
+      if (!rm) return [];
+      return (state.muridList || []).filter(m =>
+        String(m.kelasId) === String(rm.id) && (m.statusMurid || 'Aktif') === 'Aktif'
+      );
+    }
+
+    function presSesiTanggal_(tgl) {
+      return (window.presensiState.sesiList || []).filter(s => s.tanggal === tgl);
+    }
+
+    function presSesiAktif_() {
+      const ps = window.presensiState;
+      const list = presSesiTanggal_(ps.tanggal);
+      if (!list.length) return null;
+      return list.find(s => s.id === ps.sesiId) || list[0];
+    }
+
+    function presGetStatus_(muridId) {
+      const sesi = presSesiAktif_();
+      if (!sesi) return '';
+      return ((window.presensiState.records || {})[sesi.id] || {})[muridId] || '';
+    }
+
+    function presTanggalDefault_() {
+      const today = todayStrClient();
+      const list = window.presensiState.sesiList || [];
+      if (!list.length || list.some(s => s.tanggal === today)) return today;
+      return list[list.length - 1].tanggal; // sesi terbaru
+    }
+
+    /* ---------- muat & inisialisasi data ---------- */
+    function initPresensiMatrixData(rm, sem) {
+      const ta = getKKTahunAjaran ? getKKTahunAjaran() : ((state.dashboard && state.dashboard.settings && state.dashboard.settings.TahunAjaranAktif) || '');
+      window.presensiState._dirty = false;
+
+      // Baris bertanda SesiID = sesi matriks; baris lama (tanpa SesiID) dikelompokkan per tanggal.
+      const rows = (state.presensiList || []).filter(p =>
+        String(p.kelasId) === String(rm.id) &&
+        (!p.semester || String(p.semester) === String(sem)) &&
+        (!p.tahunAjaran || !ta || String(p.tahunAjaran) === String(ta))
+      );
+
+      if (rows.length > 0) {
+        const sesiMap = {};
+        const recMap = {};
+        const sesiArr = [];
+        rows.forEach(p => {
+          const tgl = String(p.tanggal || todayStrClient());
+          const sesiId = p.sesiId ? String(p.sesiId) : 'sesi_' + tgl.replace(/[^a-zA-Z0-9]/g, '_');
+          if (!sesiMap[sesiId]) {
+            sesiMap[sesiId] = { id: sesiId, tanggal: tgl, label: p.sesiId ? (p.label || '') : (p.label || 'Harian') };
+            recMap[sesiId] = {};
+            sesiArr.push(sesiMap[sesiId]);
+          }
+          if (!p.muridId) return; // penanda sesi kosong
+          const stRaw = String(p.status || '').toUpperCase();
+          const kode = stRaw.charAt(0) === 'H' ? 'H'
+            : stRaw.charAt(0) === 'S' ? 'S'
+            : stRaw.charAt(0) === 'I' ? 'I'
+            : stRaw.charAt(0) === 'A' ? 'A' : '';
+          if (kode) recMap[sesiId][p.muridId] = kode;
+        });
+        sesiArr.sort((x, y) => (x.tanggal < y.tanggal ? -1 : x.tanggal > y.tanggal ? 1 : 0));
+        window.presensiState.sesiList = sesiArr;
+        window.presensiState.records = recMap;
+        return;
+      }
+
+      // Belum ada data: siapkan 1 sesi hari ini (semua Hadir) agar langsung bisa dipakai
+      const today = todayStrClient();
+      const defaultId = 'sesi_' + Date.now();
+      window.presensiState.sesiList = [{ id: defaultId, tanggal: today, label: 'Harian' }];
+      window.presensiState.records = {};
+      window.presensiState.records[defaultId] = {};
+      isiDefaultHadirUntukSesi(defaultId);
+      window.presensiState._dirty = true; // belum tersimpan di spreadsheet
+    }
+
+    function isiDefaultHadirUntukSesi(sesiId) {
+      const records = window.presensiState.records || {};
+      if (!records[sesiId]) records[sesiId] = {};
+      const rm = getPresensiRombelAktif();
+      if (!rm) return;
+      presMurid_(rm).forEach(m => {
+        if (records[sesiId][m.id] === undefined || records[sesiId][m.id] === '') {
+          records[sesiId][m.id] = 'H';
+        }
+      });
+    }
+
+    function hitungRekapMuridSemester(muridId) {
+      let h = 0, s = 0, i = 0, a = 0, total = 0;
+      (window.presensiState.sesiList || []).forEach(sesi => {
+        const st = ((window.presensiState.records || {})[sesi.id] || {})[muridId] || '';
+        if (st === 'H') { h++; total++; }
+        else if (st === 'S') { s++; total++; }
+        else if (st === 'I') { i++; total++; }
+        else if (st === 'A') { a++; total++; }
+      });
+      const pctH = total > 0 ? Math.round((h / total) * 100) : 0;
+      const pctA = total > 0 ? Math.round((a / total) * 100) : 0;
+      return { h, s, i, a, total, pctH, pctA };
+    }
+
+    function renderPresensi() {
+      if (!window.presensiState._semUserChosen) {
+        const semAktif = state.dashboard && state.dashboard.settings && state.dashboard.settings.SemesterAktif;
+        if (semAktif) window.presensiState.semester = semAktif;
+      }
+      document.getElementById('main').innerHTML = '<div class="loading">Memuat data presensi...</div>';
+      fetchPresensiMatrix();
+    }
+
+    function fetchPresensiMatrix() {
+      google.script.run
+        .withSuccessHandler(res => {
+          state.listRombel = (res && Array.isArray(res.rombelList) && res.rombelList.length > 0) ? res.rombelList : (state.listRombel || []);
+          state.muridList = (res && res.muridList) || state.muridList || [];
+          state.presensiList = (res && res.presensiList) || [];
+          if (!window.presensiState._dirty) window.presensiState._loadedKelas = ''; // paksa muat ulang dari server
+          renderPresensiMatrix();
+        })
+        .withFailureHandler(err => {
+          if (state.currentMenu !== 'presensi') return;
+          document.getElementById('main').innerHTML = `<div class="card" style="padding:24px;color:#b91c1c;">Gagal memuat presensi: ${esc((err && err.message) || err)}</div>`;
+        })
+        .getPresensiData();
+    }
+
+    async function onPresensiFilter(kind, el) {
+      const ps = window.presensiState;
+      if (ps._dirty && !await angulaConfirm('Ada perubahan presensi yang belum disimpan. Lanjutkan dan buang perubahan?', 'Perubahan Belum Disimpan')) {
+        renderPresensiMatrix(); // kembalikan pilihan dropdown
+        return;
+      }
+      if (kind === 'kelas') {
+        ps.kelasId = el.value;
+        ps._loadedKelas = '';
+      } else {
+        ps.semester = el.value;
+        ps._semUserChosen = true;
+        state.kkSemester = el.value;
+        ps._loadedSem = '';
+      }
+      ps._dirty = false;
+      renderPresensiMatrix();
+    }
+
+    /* ---------- tab, tanggal, sesi ---------- */
+    function setPresTab(tab) {
+      window.presensiState.tab = tab;
+      renderPresensiMatrix();
+    }
+
+    function onPresRekap(kind, value) {
+      const ps = window.presensiState;
+      if (kind === 'mode') ps.rekapMode = value;
+      if (kind === 'bulan' && /^\d{4}-\d{2}$/.test(value)) ps.rekapBulan = value;
+      renderPresensiMatrix();
+    }
+
+    function presGantiTanggal(value) {
+      const ps = window.presensiState;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) { renderPresensiMatrix(); return; }
+      ps.tanggal = value;
+      ps.sesiId = '';
+      renderPresensiMatrix();
+    }
+
+    function presShiftTanggal(delta) {
+      const ps = window.presensiState;
+      const d = new Date((ps.tanggal || todayStrClient()) + 'T00:00:00');
+      d.setDate(d.getDate() + delta);
+      presGantiTanggal(presYmd_(d));
+    }
+
+    function presPilihSesi(sesiId) {
+      window.presensiState.sesiId = sesiId;
+      renderPresensiMatrix();
+    }
+
+    /* ---------- interaksi sel harian (tanpa render ulang tabel) ---------- */
+    function presCellClass_(st, kode) { return 'pres-cell ' + (st === kode ? 'pres-cell-' + kode : 'pres-cell-x'); }
+
+    function presPaintRow_(muridId) {
+      const st = presGetStatus_(muridId);
+      PRES_STATUS.forEach(s => {
+        const el = document.getElementById('presc_' + muridId + '_' + s.kode);
+        if (!el) return;
+        el.className = presCellClass_(st, s.kode);
+        el.textContent = st === s.kode ? s.kode : '·';
+      });
+    }
+
+    function presRefreshSummary_() {
+      const ps = window.presensiState;
+      const rm = getPresensiRombelAktif();
+      const murid = presMurid_(rm);
+      const sesi = presSesiAktif_();
+      const cnt = { H: 0, S: 0, I: 0, A: 0 };
+      let terisi = 0;
+      murid.forEach(m => {
+        const st = sesi ? (((ps.records || {})[sesi.id] || {})[m.id] || '') : '';
+        if (st && cnt[st] !== undefined) { cnt[st]++; terisi++; }
+        const rk = hitungRekapMuridSemester(m.id);
+        const el = document.getElementById('presPct_' + m.id);
+        if (el) {
+          el.textContent = rk.total ? (rk.pctH + '%') : '-';
+          el.className = 'pres-pct ' + presLevel_(rk.total ? rk.pctH : null);
+        }
+      });
+      PRES_STATUS.forEach(s => {
+        const el = document.getElementById('presFoot_' + s.kode);
+        if (el) el.textContent = cnt[s.kode];
+      });
+      const t = document.getElementById('presTerisi');
+      if (t) t.textContent = terisi + ' dari ' + murid.length + ' murid sudah terisi';
+      const b = document.getElementById('presDirtyBadge');
+      if (b) b.style.display = ps._dirty ? 'inline-flex' : 'none';
+    }
+
+    function presSetStatus(muridId, kode) {
+      const ps = window.presensiState;
+      const sesi = presSesiAktif_();
+      if (!sesi) return;
+      if (!ps.records[sesi.id]) ps.records[sesi.id] = {};
+      const cur = ps.records[sesi.id][muridId] || '';
+      ps.records[sesi.id][muridId] = (cur === kode) ? '' : kode;
+      ps._dirty = true;
+      presPaintRow_(muridId);
+      presRefreshSummary_();
+    }
+
+    function presFillColumn(kode) {
+      const ps = window.presensiState;
+      const sesi = presSesiAktif_();
+      const murid = presMurid_(getPresensiRombelAktif());
+      if (!sesi || !murid.length) return;
+      if (!ps.records[sesi.id]) ps.records[sesi.id] = {};
+      const allSet = murid.every(m => ps.records[sesi.id][m.id] === kode);
+      murid.forEach(m => { ps.records[sesi.id][m.id] = allSet ? '' : kode; presPaintRow_(m.id); });
+      ps._dirty = true;
+      presRefreshSummary_();
+    }
+
+    /* ---------- tambah / hapus sesi ---------- */
+    function tambahSesiPresensi() {
+      const modal = document.getElementById('modalTambahSesiPresensi');
+      if (!modal) return;
+      const tgl = document.getElementById('sesiPresensiTanggal');
+      if (tgl) tgl.value = window.presensiState.tanggal || todayStrClient();
+      const lbl = document.getElementById('sesiPresensiLabel');
+      if (lbl) lbl.value = presSesiTanggal_(window.presensiState.tanggal).length ? '' : 'Harian';
+      modal.classList.add('show');
+    }
+
+    function closeModalTambahSesiPresensi() {
+      const modal = document.getElementById('modalTambahSesiPresensi');
+      if (modal) modal.classList.remove('show');
+    }
+
+    function simpanSesiPresensiModal() {
+      const ps = window.presensiState;
+      const tglInput = document.getElementById('sesiPresensiTanggal');
+      const lblInput = document.getElementById('sesiPresensiLabel');
+      const tglClean = String(tglInput ? tglInput.value : '').trim() || todayStrClient();
+      const labelClean = String(lblInput ? lblInput.value : '').trim();
+
+      const newId = 'sesi_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+      ps.sesiList.push({ id: newId, tanggal: tglClean, label: labelClean });
+      ps.sesiList.sort((x, y) => (x.tanggal < y.tanggal ? -1 : x.tanggal > y.tanggal ? 1 : 0));
+      if (!ps.records[newId]) ps.records[newId] = {};
+      isiDefaultHadirUntukSesi(newId);
+      ps._dirty = true;
+      ps.tab = 'harian';
+      ps.tanggal = tglClean;
+      ps.sesiId = newId;
+
+      closeModalTambahSesiPresensi();
+      renderPresensiMatrix();
+      showToast('Sesi presensi baru ditambahkan (semua murid diset Hadir).', 'success');
+    }
+
+    async function hapusSesiPresensi(sesiId) {
+      const ps = window.presensiState;
+      const aktif = presSesiAktif_();
+      const id = sesiId || (aktif && aktif.id);
+      const sesi = (ps.sesiList || []).find(s => s.id === id);
+      if (!sesi) return;
+      const infoLabel = formatTanggalPendek_(sesi.tanggal) + (sesi.label ? ' — ' + sesi.label : '');
+
+      if (!await angulaConfirm('Hapus sesi presensi ' + infoLabel + '? (Baru terhapus dari spreadsheet setelah Anda klik Simpan.)', 'Hapus Sesi Presensi')) return;
+
+      ps.sesiList = (ps.sesiList || []).filter(s => s.id !== id);
+      if (ps.records && (id in ps.records)) delete ps.records[id];
+      ps.sesiId = '';
+      ps._dirty = true;
+      renderPresensiMatrix();
+      showToast('Sesi presensi dihapus.', 'info');
+    }
+
+    function simpanPresensiMatrix() {
+      const rm = getPresensiRombelAktif();
+      if (!rm) { showToast('Belum ada data rombel.', 'error'); return; }
+      if (window.presensiState._saving) return;
+      const sem = getPresensiSemesterAktif();
+      const ta = getKKTahunAjaran ? getKKTahunAjaran() : ((state.dashboard && state.dashboard.settings && state.dashboard.settings.TahunAjaranAktif) || '');
+
+      const payload = {
+        kelasId: rm.id,
+        tahunAjaran: ta,
+        semester: sem,
+        sesiList: JSON.parse(JSON.stringify(window.presensiState.sesiList || [])),
+        records: JSON.parse(JSON.stringify(window.presensiState.records || {}))
+      };
+
+      window.presensiState._saving = true;
+      showToast('Menyimpan data presensi...', 'info');
+      google.script.run
+        .withSuccessHandler(res => {
+          window.presensiState._saving = false;
+          window.presensiState._dirty = false;
+          if (res && Array.isArray(res.presensiList)) state.presensiList = res.presensiList;
+          showToast('Presensi semester berhasil disimpan!', 'success');
+          renderPresensiMatrix();
+        })
+        .withFailureHandler(err => {
+          window.presensiState._saving = false;
+          showToast((err && err.message) || 'Gagal menyimpan presensi', 'error');
+        })
+        .savePresensiMatrix(payload);
+    }
+
+    /* ---------- rekap ---------- */
+    function presHitungRekap_(murid) {
+      const ps = window.presensiState;
+      const records = ps.records || {};
+      const sesiList = (ps.sesiList || []).filter(s =>
+        ps.rekapMode === 'bulan' ? String(s.tanggal).slice(0, 7) === ps.rekapBulan : true
+      );
+      const grand = { H: 0, S: 0, I: 0, A: 0, total: 0 };
+      const perMurid = murid.map(m => {
+        const c = { H: 0, S: 0, I: 0, A: 0, total: 0 };
+        sesiList.forEach(s => {
+          const st = (records[s.id] || {})[m.id] || '';
+          if (st === 'H' || st === 'S' || st === 'I' || st === 'A') { c[st]++; c.total++; grand[st]++; grand.total++; }
+        });
+        return { murid: m, c: c, pctH: c.total ? Math.round(c.H / c.total * 100) : null };
+      });
+      const totalHari = sesiList.filter(s => murid.some(m => ((records[s.id] || {})[m.id] || '') !== '')).length;
+      const kelasPct = {};
+      PRES_STATUS.forEach(s => { kelasPct[s.kode] = grand.total ? Math.round(grand[s.kode] / grand.total * 100) : null; });
+      return { perMurid: perMurid, kelasPct: kelasPct, totalHari: totalHari };
+    }
+
+    /* ---------- tampilan ---------- */
+    function renderPresensiMatrix() {
+      if (state.currentMenu !== 'presensi') return;
+      document.getElementById('main').innerHTML = renderPresensiPage();
+      presRefreshSummary_();
+    }
+
+    function renderPresensiPage() {
+      const ps = window.presensiState;
+      const rm = getPresensiRombelAktif();
+
+      const header = `
+        <div class="page-header no-print">
+          <div class="page-title">
+            <h1>${svg('check', 18)} Presensi — Kehadiran Peserta Didik</h1>
+            <div class="page-subtitle">Catat kehadiran murid per sesi/tanggal (hadir, sakit, izin, alpa), lalu lihat rekap dan predikat kehadiran per bulan atau semester.</div>
+          </div>
+        </div>`;
+
+      if (!rm) {
+        return header + `
+          <div class="card">
+            <div class="card-title">Belum ada rombel</div>
+            <div class="card-subtitle">Belum ada data rombel/kelas. Silakan tambahkan rombel dan murid terlebih dahulu pada menu Data Rombel dan Data &amp; Foto Murid.</div>
+          </div>`;
+      }
+
+      const sem = getPresensiSemesterAktif();
+      const ta = getKKTahunAjaran ? getKKTahunAjaran() : ((state.dashboard && state.dashboard.settings && state.dashboard.settings.TahunAjaranAktif) || '');
+
+      if (
+        String(ps._loadedKelas || '') !== String(rm.id) ||
+        String(ps._loadedSem || '') !== String(sem)
+      ) {
+        initPresensiMatrixData(rm, sem);
+        ps._loadedKelas = String(rm.id);
+        ps._loadedSem = String(sem);
+        ps.tanggal = presTanggalDefault_();
+        ps.sesiId = '';
+      }
+      if (!ps.tanggal) ps.tanggal = presTanggalDefault_();
+      if (!ps.rekapBulan) ps.rekapBulan = ps.tanggal.slice(0, 7);
+
+      const rombelOptions = (state.listRombel || []).map(r =>
+        `<option value="${esc(r.id)}" ${String(r.id) === String(rm.id) ? 'selected' : ''}>${esc(r.namaKelas)} • ${esc(r.tahunAjaran)} (${esc(r.semester)})</option>`
+      ).join('');
+
+      const tabs = `
+        <div class="tabs no-print">
+          <button type="button" class="tab-btn ${ps.tab === 'harian' ? 'active' : ''}" onclick="setPresTab('harian')">${svg('edit', 14)} Input Harian</button>
+          <button type="button" class="tab-btn ${ps.tab === 'rekap' ? 'active' : ''}" onclick="setPresTab('rekap')">${svg('pie', 14)} Rekap &amp; Predikat</button>
+        </div>`;
+
+      const filters = `
+        <div class="card no-print" style="margin-bottom:16px;">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;">
+            <div>
+              <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:var(--text-muted);">Rombel / Kelas</label>
+              <select class="form-input" onchange="onPresensiFilter('kelas', this)">${rombelOptions}</select>
+            </div>
+            <div>
+              <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:var(--text-muted);">Semester</label>
+              <select class="form-input" onchange="onPresensiFilter('semester', this)">
+                <option value="Ganjil" ${sem === 'Ganjil' ? 'selected' : ''}>Ganjil</option>
+                <option value="Genap" ${sem === 'Genap' ? 'selected' : ''}>Genap</option>
+              </select>
+            </div>
+          </div>
+        </div>`;
+
+      const body = ps.tab === 'rekap' ? renderPresRekap_(rm, ta, sem) : renderPresHarian_(rm, ta, sem);
+
+      const modal = `
+        <div class="modal-backdrop" id="modalTambahSesiPresensi">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h3>Tambah Sesi / Tanggal Presensi</h3>
+              <button class="modal-close" type="button" onclick="closeModalTambahSesiPresensi()">×</button>
+            </div>
+            <div class="modal-body">
+              <div class="form-group">
+                <label class="form-label">Tanggal Sesi</label>
+                <input type="date" id="sesiPresensiTanggal" class="form-input" required>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Konteks / Mapel / Kegiatan</label>
+                <input type="text" id="sesiPresensiLabel" class="form-input" placeholder="Harian">
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-white" onclick="closeModalTambahSesiPresensi()">Batal</button>
+              <button type="button" class="btn btn-primary" onclick="simpanSesiPresensiModal()">Simpan</button>
+            </div>
+          </div>
+        </div>`;
+
+      return header + tabs + filters + body + modal;
+    }
+
+    function renderPresHarian_(rm, ta, sem) {
+      const ps = window.presensiState;
+      const murid = presMurid_(rm);
+      const sesiHari = presSesiTanggal_(ps.tanggal);
+      const sesi = presSesiAktif_();
+
+      const toolbar = `
+        <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <span class="pres-dirty" id="presDirtyBadge">● Belum disimpan</span>
+          <button type="button" class="btn btn-white" onclick="presShiftTanggal(-1)" title="Hari sebelumnya">‹</button>
+          <input type="date" class="form-input" style="width:auto;" value="${esc(ps.tanggal)}" onchange="presGantiTanggal(this.value)">
+          <button type="button" class="btn btn-white" onclick="presShiftTanggal(1)" title="Hari berikutnya">›</button>
+          <button type="button" class="btn btn-white" onclick="presGantiTanggal(todayStrClient())">Hari Ini</button>
+          ${sesi ? `<button type="button" class="btn btn-white" style="color:#b91c1c;" onclick="hapusSesiPresensi()">${svg('trash', 13, '#b91c1c')} Hapus Sesi</button>` : ''}
+          <button type="button" class="btn btn-primary" onclick="simpanPresensiMatrix()">${svg('check', 15)} Simpan</button>
+        </div>`;
+
+      const headTitle = `
+        <div>
+          <div class="card-title">${esc(rm.namaKelas)} — ${esc(presTanggalPanjang_(ps.tanggal))}</div>
+          <div class="card-subtitle">TA ${esc(ta)} &bull; Semester <strong>${esc(sem)}</strong> &bull; <strong>${(ps.sesiList || []).length}</strong> sesi tercatat${sesi ? ' &bull; <span id="presTerisi"></span>' : ''}</div>
+        </div>`;
+
+      if (!sesi) {
+        return `
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
+              ${headTitle}
+              ${toolbar}
+            </div>
+            <div class="pres-empty">
+              <div class="pres-empty-title">Belum ada presensi pada tanggal ini</div>
+              <div style="font-size:12.5px;margin-bottom:12px;">Buat sesi untuk tanggal ini; semua murid otomatis diset Hadir, tinggal ubah yang sakit, izin, atau alpa.</div>
+              <button type="button" class="btn btn-primary" onclick="tambahSesiPresensi()">${svg('plus', 14)} Buat Presensi Tanggal Ini</button>
+            </div>
+          </div>`;
+      }
+
+      const chips = `
+        <div class="pres-sesi-strip no-print">
+          <span class="pres-sesi-lbl">Sesi:</span>
+          ${sesiHari.map((s, i) => `<button type="button" class="pres-chip ${s.id === sesi.id ? 'active' : ''}" onclick="presPilihSesi('${esc(s.id)}')">${esc(s.label || ('Sesi ' + (i + 1)))}</button>`).join('')}
+          <button type="button" class="pres-chip pres-chip-add" onclick="tambahSesiPresensi()">+ Sesi baru</button>
+        </div>`;
+
+      const headCols = PRES_STATUS.map(s => `
+        <th class="p-st">
+          <div class="pres-st-badge pres-st-badge-${s.kode}">${s.kode}</div>
+          <div class="pres-st-name">${s.nama}</div>
+          <button type="button" class="pres-fill-btn no-print" title="Set semua murid menjadi ${s.nama} / kosongkan" onclick="presFillColumn('${s.kode}')">Semua</button>
+        </th>`).join('');
+
+      const rowsHtml = murid.length ? murid.map((m, idx) => {
+        const st = ((ps.records || {})[sesi.id] || {})[m.id] || '';
+        const avatar = m.fotoUrl
+          ? `<img class="pres-avatar" src="${esc(m.fotoUrl)}" alt="">`
+          : `<div class="pres-avatar">${esc((m.namaPesertaDidik || '?').charAt(0).toUpperCase())}</div>`;
+        const cells = PRES_STATUS.map(s => `
+          <td class="p-c">
+            <button type="button" id="presc_${esc(m.id)}_${s.kode}" class="${presCellClass_(st, s.kode)}"
+              title="${s.nama} — klik untuk memilih, klik lagi untuk mengosongkan"
+              onclick="presSetStatus('${esc(m.id)}', '${s.kode}')">${st === s.kode ? s.kode : '·'}</button>
+          </td>`).join('');
+        return `
+          <tr>
+            <td class="p-no">${idx + 1}</td>
+            <td class="p-nama">
+              <div class="pres-nama-wrap">
+                ${avatar}
+                <div>
+                  <div style="font-weight:700;color:var(--text-main);font-size:13px;">${esc(m.namaPesertaDidik || '-')}</div>
+                  <div style="font-size:11px;color:var(--text-muted);">NISN: ${esc(m.nisn || '-')}</div>
+                </div>
+              </div>
+            </td>
+            ${cells}
+            <td class="p-skor"><span class="pres-pct none" id="presPct_${esc(m.id)}">-</span></td>
+          </tr>`;
+      }).join('') : `
+          <tr><td colspan="${PRES_STATUS.length + 3}" style="text-align:center;padding:24px;color:var(--text-muted);">
+            Belum ada murid aktif pada rombel <strong>${esc(rm.namaKelas)}</strong>.
+          </td></tr>`;
+
+      const footCols = PRES_STATUS.map(s => `<td id="presFoot_${s.kode}">0</td>`).join('');
+
+      return `
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
+            ${headTitle}
+            ${toolbar}
+          </div>
+
+          ${chips}
+
+          <div class="pres-scroll">
+            <table class="pres-table">
+              <thead>
+                <tr>
+                  <th class="p-no">No</th>
+                  <th class="p-nama" style="text-align:left;">Nama Murid</th>
+                  ${headCols}
+                  <th class="p-skor">% Hadir<br><span style="font-weight:600;color:#64748b;">Semester</span></th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+              <tfoot>
+                <tr>
+                  <td class="p-no"></td>
+                  <td class="p-nama">Jumlah hari ini</td>
+                  ${footCols}
+                  <td></td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+
+          <div class="pres-legend">
+            ${PRES_STATUS.map(s => `<span><span class="pres-cell pres-cell-${s.kode}">${s.kode}</span>&nbsp; ${s.nama.toLowerCase()}</span>`).join('')}
+            <span><span class="pres-cell pres-cell-x">·</span>&nbsp; belum diisi (tidak dihitung di rekap)</span>
+          </div>
+        </div>`;
+    }
+
+    function renderPresRekap_(rm, ta, sem) {
+      const ps = window.presensiState;
+      const murid = presMurid_(rm);
+      const rk = presHitungRekap_(murid);
+      const periode = ps.rekapMode === 'bulan' ? presBulanPanjang_(ps.rekapBulan) : ('Semester ' + sem + ' TA ' + ta);
+
+      const bars = PRES_STATUS.map(s => {
+        const p = rk.kelasPct[s.kode];
+        return `
+          <div class="pres-bar-card">
+            <div class="pres-bar-top"><span>${s.nama}</span><b>${p === null ? '-' : p + '%'}</b></div>
+            <div class="pres-bar-track"><div class="pres-bar-fill" style="width:${p === null ? 0 : p}%;background:${s.color};"></div></div>
+          </div>`;
+      }).join('');
+
+      const rowsHtml = rk.perMurid.length ? rk.perMurid.map((r, idx) => {
+        const pred = presPredikat_(r.pctH);
+        const m = r.murid;
+        const avatar = m.fotoUrl
+          ? `<img class="pres-avatar" src="${esc(m.fotoUrl)}" alt="">`
+          : `<div class="pres-avatar">${esc((m.namaPesertaDidik || '?').charAt(0).toUpperCase())}</div>`;
+        const nums = PRES_STATUS.map(s => `<td class="p-c"><span class="pres-num pres-num-${s.kode} ${r.c[s.kode] ? '' : 'zero'}">${r.c[s.kode]}</span></td>`).join('');
+        return `
+          <tr>
+            <td class="p-no">${idx + 1}</td>
+            <td class="p-nama">
+              <div class="pres-nama-wrap">
+                ${avatar}
+                <div>
+                  <div style="font-weight:700;color:var(--text-main);font-size:13px;">${esc(m.namaPesertaDidik || '-')}</div>
+                  <div style="font-size:11px;color:var(--text-muted);">NISN: ${esc(m.nisn || '-')}</div>
+                </div>
+              </div>
+            </td>
+            ${nums}
+            <td class="p-skor"><strong>${r.c.total}</strong></td>
+            <td class="p-skor"><span class="pres-pct ${presLevel_(r.pctH)}">${r.pctH === null ? '-' : r.pctH + '%'}</span></td>
+            <td class="p-pred">${pred ? `<span class="pres-pred" style="background:${pred.bg};color:${pred.fg};">${esc(pred.label)}</span>` : '<span style="color:#94a3b8;">Belum ada data</span>'}</td>
+          </tr>`;
+      }).join('') : `
+          <tr><td colspan="${PRES_STATUS.length + 5}" style="text-align:center;padding:24px;color:var(--text-muted);">
+            Belum ada murid aktif pada rombel <strong>${esc(rm.namaKelas)}</strong>.
+          </td></tr>`;
+
+      const headCols = PRES_STATUS.map(s => `
+        <th class="p-st"><div class="pres-st-badge pres-st-badge-${s.kode}">${s.kode}</div><div class="pres-st-name" style="margin-bottom:0;">${s.nama}</div></th>`).join('');
+
+      return `
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
+            <div>
+              <div class="card-title">Rekap Presensi — ${esc(rm.namaKelas)}</div>
+              <div class="card-subtitle">${esc(periode)} &bull; <strong>${rk.totalHari}</strong> sesi tercatat &bull; % hadir = Hadir ÷ jumlah sel yang terisi</div>
+            </div>
+            <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <select class="form-input" style="width:auto;" onchange="onPresRekap('mode', this.value)">
+                <option value="bulan" ${ps.rekapMode === 'bulan' ? 'selected' : ''}>Per Bulan</option>
+                <option value="semester" ${ps.rekapMode === 'semester' ? 'selected' : ''}>Per Semester</option>
+              </select>
+              ${ps.rekapMode === 'bulan' ? `<input type="month" class="form-input" style="width:auto;" value="${esc(ps.rekapBulan)}" onchange="onPresRekap('bulan', this.value)">` : ''}
+              <button type="button" class="btn btn-white" onclick="window.print()">${svg('printer', 14)} Cetak</button>
+            </div>
+          </div>
+
+          ${ps._dirty ? `<div class="no-print" style="background:#fdf3e3;color:#8a4d12;border:1px solid #f5b57a;border-radius:10px;padding:8px 12px;font-size:12px;font-weight:600;margin-bottom:12px;">Rekap sudah ikut menghitung perubahan yang belum disimpan. Klik Simpan di tab Input Harian agar tersimpan ke spreadsheet.</div>` : ''}
+
+          <div class="pres-bars">${bars}</div>
+
+          <div class="pres-scroll">
+            <table class="pres-table" style="min-width:760px;">
+              <thead>
+                <tr>
+                  <th class="p-no">No</th>
+                  <th class="p-nama" style="text-align:left;">Nama Murid</th>
+                  ${headCols}
+                  <th class="p-skor">Total Sesi</th>
+                  <th class="p-skor">% Hadir</th>
+                  <th class="p-pred">Predikat</th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+
+          <div class="pres-legend">
+            ${PRES_PREDIKAT.map(p => `<span><span class="pres-pred" style="background:${p.bg};color:${p.fg};">${esc(p.label)}</span>&nbsp; ${p.min === 0 ? '< ' + PRES_PREDIKAT[PRES_PREDIKAT.length - 2].min + '%' : '≥ ' + p.min + '%'}</span>`).join('')}
+          </div>
+        </div>`;
+    }
+
+</script>

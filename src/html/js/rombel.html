@@ -1,0 +1,314 @@
+<script>
+    /* ================= DATA ROMBEL PAGE ================= */
+    const TINGKAT_BY_FASE = {
+      'Fase A': ['I', 'II'],
+      'Fase B': ['III', 'IV'],
+      'Fase C': ['V', 'VI'],
+      'Fase D': ['VII', 'VIII', 'IX'],
+      'Fase E': ['X'],
+      'Fase F': ['XI', 'XII']
+    };
+
+    function updateTingkatOptions(faseSelectId = 'rombelFase', tingkatSelectId = 'rombelTingkat') {
+      const faseEl = document.getElementById(faseSelectId);
+      const tingkatEl = document.getElementById(tingkatSelectId);
+      if (!faseEl || !tingkatEl) return;
+
+      const fase = faseEl.value;
+      const list = TINGKAT_BY_FASE[fase] || [];
+
+      if (list.length === 0) {
+        tingkatEl.innerHTML = '<option value="">- Pilih Fase Dulu -</option>';
+        tingkatEl.disabled = true;
+      } else {
+        tingkatEl.innerHTML = '<option value="">- Pilih Tingkat -</option>' +
+          list.map(t => `<option value="${t}">${t}</option>`).join('');
+        tingkatEl.disabled = false;
+      }
+    }
+
+    function renderRombel() {
+      document.getElementById('main').innerHTML = `
+        <div class="page-header">
+          <div class="page-title">
+            <h1>Data Rombel</h1>
+            <div class="page-subtitle">Kelola ruang kelas, fase kurikulum, dan wali kelas yang diampu.</div>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-slate" type="button" onclick="openModalRombel()">${svg('plus', 15)} Tambah Rombel</button>
+          </div>
+        </div>
+        <div id="rombelWorkspace" class="loading">Memuat data rombel...</div>
+      `;
+      fetchRombel();
+    }
+
+    function fetchRombel() {
+      google.script.run
+        .withSuccessHandler(list => {
+          state.listRombel = list || [];
+          renderRombelWorkspace();
+        })
+        .withFailureHandler(err => {
+          document.getElementById('rombelWorkspace').innerHTML = `<div style="color:var(--danger);">Gagal memuat data: ${esc(err.message)}</div>`;
+        })
+        .getRombelList();
+    }
+
+    function setRombelFilter(fase) {
+      state.rombelFilterFase = fase;
+      renderRombelWorkspace();
+    }
+
+    function onSearchRombel(val) {
+      state.rombelSearch = val;
+      renderRombelWorkspace();
+      const inp = document.getElementById('inputSearchRombel');
+      if (inp) { inp.focus(); inp.setSelectionRange(val.length, val.length); }
+    }
+
+    function renderRombelWorkspace() {
+      const s = (state.dashboard && state.dashboard.settings) || {};
+      const activeTA = s.TahunAjaranAktif || '';
+      const activeSem = s.SemesterAktif || '';
+      const all = state.listRombel || [];
+
+      const faseCounts = { ALL: all.length, 'Fase A': 0, 'Fase B': 0, 'Fase C': 0, 'Fase D': 0, 'Fase E': 0, 'Fase F': 0 };
+      all.forEach(r => { if (faseCounts[r.fase] !== undefined) faseCounts[r.fase]++; });
+
+      const q = (state.rombelSearch || '').toLowerCase().trim();
+      const filtered = all.filter(item => {
+        const matchFase = state.rombelFilterFase === 'ALL' || item.fase === state.rombelFilterFase;
+        const matchSearch = !q ||
+          (item.namaKelas || '').toLowerCase().includes(q) ||
+          (item.waliKelas || '').toLowerCase().includes(q) ||
+          (item.tingkat || '').toLowerCase().includes(q) ||
+          (item.jenjang || '').toLowerCase().includes(q);
+        return matchFase && matchSearch;
+      });
+
+      const aktifCount = all.filter(r => r.tahunAjaran === activeTA && r.semester === activeSem).length;
+      const nonaktifCount = all.length - aktifCount;
+      const pctAktif = all.length > 0 ? Math.round((aktifCount / all.length) * 100) : 0;
+
+      const filterBtns = ['ALL', 'Fase A', 'Fase B', 'Fase C', 'Fase D', 'Fase E', 'Fase F'].map(f => {
+        const label = f === 'ALL' ? 'Semua Rombel' : f;
+        const isAct = state.rombelFilterFase === f;
+        return `
+          <button type="button" class="pill-btn ${isAct ? 'active' : ''}" onclick="setRombelFilter('${f}')">
+            ${label} <span class="pill-count">${faseCounts[f] || 0}</span>
+          </button>
+        `;
+      }).join('');
+
+      let cardsHtml = '';
+      if (filtered.length === 0) {
+        cardsHtml = `<div class="card" style="text-align:center; padding:42px 20px; color:var(--text-muted);">Tidak ada data rombel yang sesuai filter. Klik <strong>+ Tambah Rombel</strong> untuk menambahkan.</div>`;
+      } else {
+        cardsHtml = `<div class="folder-grid">
+          ${filtered.map(item => {
+            const isPeriodMatch = item.tahunAjaran === activeTA && item.semester === activeSem;
+            return `
+              <div class="folder-card ${isPeriodMatch ? '' : 'peach'}">
+                <div>
+                  <div class="folder-top">
+                    <span>${esc(item.jenjang || '-')} &bull; ${esc(item.tingkat || '-')}</span>
+                    <span class="folder-privacy">${esc(item.fase || '-')}</span>
+                  </div>
+                  <div class="folder-title">${esc(item.namaKelas)}</div>
+                  <div class="folder-sub">Wali: ${esc(item.waliKelas || '-')}</div>
+                  <span class="status-chip ${isPeriodMatch ? 'chip-green' : 'chip-peach'}">${esc(item.tahunAjaran)} (${esc(item.semester)})</span>
+                </div>
+                <div class="folder-footer">
+                  <span>• ${esc(item.jenisSekolah || 'Reguler')}</span>
+                  <div class="folder-actions">
+                    <button class="icon-action" title="Edit" onclick="openModalRombel('${item.id}')">${svg('edit', 13)}</button>
+                    <button class="icon-action del" title="Hapus" onclick="actHapusRombel('${item.id}')">${svg('trash', 13)}</button>
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>`;
+      }
+
+      document.getElementById('rombelWorkspace').innerHTML = `
+        <div class="toolbar">
+          <div class="filter-pills">${filterBtns}</div>
+          <div class="search-box">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+            <input id="inputSearchRombel" type="text" value="${esc(state.rombelSearch)}" oninput="onSearchRombel(this.value)" placeholder="Cari kelas atau wali...">
+          </div>
+        </div>
+
+        <div class="workspace-grid">
+          <div>${cardsHtml}</div>
+          <div class="right-panel">
+            <div class="widget-card">
+              <div class="widget-header">${svg('pie', 16)} Kesesuaian Periode</div>
+              <div class="widget-sub">Rombel pada TA & Semester aktif</div>
+              <div class="donut-row">
+                <div class="donut-circle" style="background: conic-gradient(var(--green-frame) 0% ${pctAktif}%, #edf2ef ${pctAktif}% 100%);">
+                  <div class="donut-inner">
+                    <strong>${pctAktif}%</strong>
+                    <span>Sesuai</span>
+                  </div>
+                </div>
+                <div class="donut-metrics">
+                  <div><strong>${aktifCount}</strong><span>Periode aktif</span></div>
+                  <div><strong>${nonaktifCount}</strong><span>Periode lain</span></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="widget-card">
+              <div class="widget-header">${svg('grid', 16)} Ringkasan Rombel</div>
+              <div class="widget-sub">Total keseluruhan terdaftar</div>
+              <div class="status-split">
+                <div class="big-total"><strong>${all.length}</strong><span>Rombel</span></div>
+                <div class="status-list">
+                  <div class="status-row"><span><span class="dot" style="background:var(--green-frame)"></span>Aktif</span><strong>${aktifCount}</strong></div>
+                  <div class="status-row"><span><span class="dot" style="background:var(--peach-text)"></span>Arsip</span><strong>${nonaktifCount}</strong></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+/* ============ Dropdown Tahun Ajaran untuk Modal Rombel ============ */
+    async function loadTahunAjaranOptionsForRombel(selectedValue = '') {
+      const select = document.getElementById('rombelTA');
+      const hint = document.getElementById('rombelTAHint');
+      if (!select) return;
+      select.innerHTML = '<option value="">-- Memuat... --</option>';
+      select.disabled = true;
+      if (hint) hint.textContent = '';
+      try {
+        const list = await new Promise((resolve, reject) => {
+          google.script.run.withSuccessHandler(resolve).withFailureHandler(reject).getTahunAjaranList();
+        });
+        select.innerHTML = '';
+        if (!list || list.length === 0) {
+          select.innerHTML = '<option value="">-- Belum ada Tahun Ajaran --</option>';
+          select.disabled = true;
+          if (hint) hint.innerHTML = '<span style="color:var(--danger);">Silakan tambahkan Tahun Ajaran terlebih dahulu di menu <b>Pengaturan Tahun Ajaran</b>.</span>';
+          return;
+        }
+        const sorted = [...list].sort((a, b) => {
+          if (a.status === 'Aktif' && b.status !== 'Aktif') return -1;
+          if (b.status === 'Aktif' && a.status !== 'Aktif') return 1;
+          return (b.tahun || '').localeCompare(a.tahun || '');
+        });
+        sorted.forEach(ta => {
+          const opt = document.createElement('option');
+          opt.value = ta.tahun;
+          opt.textContent = `${ta.tahun} - ${ta.semester}${ta.status === 'Aktif' ? ' ★ Aktif' : ''}`;
+          opt.dataset.semester = ta.semester;
+          select.appendChild(opt);
+        });
+        if (selectedValue) {
+          select.value = selectedValue;
+        } else {
+          const s = (state.dashboard && state.dashboard.settings) || {};
+          if (s.TahunAjaranAktif) select.value = s.TahunAjaranAktif;
+        }
+        select.disabled = false;
+        onRombelTAChange();
+      } catch (err) {
+        select.innerHTML = '<option value="">-- Gagal memuat --</option>';
+        angulaAlert('Gagal memuat daftar Tahun Ajaran: ' + (err && err.message ? err.message : err), 'danger', 'Error');
+      }
+    }
+    function onRombelTAChange() {
+      const select = document.getElementById('rombelTA');
+      const semSelect = document.getElementById('rombelSemester');
+      if (!select || !semSelect) return;
+      const selectedOpt = select.selectedOptions[0];
+      if (selectedOpt && selectedOpt.dataset.semester) {
+        semSelect.value = selectedOpt.dataset.semester;
+      }
+    }
+
+    async function openModalRombel(id = '') {
+      const form = document.getElementById('formRombel');
+      form.reset();
+      document.getElementById('rombelId').value = id;
+      const s = (state.dashboard && state.dashboard.settings) || {};
+      const isEdit = !!id;
+
+      if (isEdit) {
+        document.getElementById('modalRombelTitle').textContent = 'Edit Rombel';
+        const item = state.listRombel.find(i => i.id === id);
+        if (item) {
+          document.getElementById('rombelNama').value = item.namaKelas;
+          document.getElementById('rombelFase').value = item.fase || '';
+          updateTingkatOptions('rombelFase', 'rombelTingkat');
+          document.getElementById('rombelTingkat').value = item.tingkat || '';
+          document.getElementById('rombelJenjang').value = item.jenjang;
+          document.getElementById('rombelJenisSekolah').value = item.jenisSekolah || 'Sekolah Reguler';
+          await loadTahunAjaranOptionsForRombel(item.tahunAjaran);
+          document.getElementById('rombelSemester').value = item.semester;
+          document.getElementById('rombelWali').value = item.waliKelas;
+          document.getElementById('rombelCatatan').value = item.catatan;
+        }
+      } else {
+        document.getElementById('modalRombelTitle').textContent = 'Tambah Rombel';
+        await loadTahunAjaranOptionsForRombel(s.TahunAjaranAktif || '');
+        document.getElementById('rombelSemester').value = s.SemesterAktif || 'Ganjil';
+        document.getElementById('rombelJenjang').value = s.Jenjang || '';
+        document.getElementById('rombelJenisSekolah').value = s.JenisSekolah || 'Sekolah Reguler';
+        document.getElementById('rombelWali').value = s.NamaGuru || '';
+        updateTingkatOptions('rombelFase', 'rombelTingkat');
+      }
+      document.getElementById('modalRombel').classList.add('show');
+    }
+
+    function closeModalRombel() { document.getElementById('modalRombel').classList.remove('show'); }
+
+    document.getElementById('formRombel').addEventListener('submit', e => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const payload = Object.fromEntries(fd.entries());
+      const btn = e.target.querySelector('button[type="submit"]');
+      const orig = btn.innerHTML;
+      btn.innerHTML = 'Menyimpan...'; btn.disabled = true;
+
+      google.script.run
+        .withSuccessHandler(list => {
+          state.listRombel = list || [];
+          toast('Rombel berhasil disimpan.');
+          btn.innerHTML = orig; btn.disabled = false;
+          closeModalRombel();
+          renderRombelWorkspace();
+          if (state.dashboard && state.dashboard.counts) {
+            state.dashboard.counts.rombel = state.listRombel.length;
+            renderMenu();
+          }
+        })
+        .withFailureHandler(err => {
+          toast('Gagal: ' + err.message);
+          btn.innerHTML = orig; btn.disabled = false;
+        })
+        .saveRombel(payload);
+    });
+
+    async function actHapusRombel(id) {
+      if (!await angulaConfirm('Hapus data rombel ini?', 'Hapus Rombel')) return;
+      toast('Menghapus...');
+      google.script.run
+        .withSuccessHandler(list => {
+          state.listRombel = list || [];
+          toast('Rombel berhasil dihapus.');
+          renderRombelWorkspace();
+          if (state.dashboard && state.dashboard.counts) {
+            state.dashboard.counts.rombel = state.listRombel.length;
+            renderMenu();
+          }
+        })
+        .withFailureHandler(err => toast('Gagal: ' + err.message))
+        .deleteRombel(id);
+    }
+
+</script>

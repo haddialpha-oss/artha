@@ -1,0 +1,400 @@
+<script>
+    /* ================= MENU BARU: DATA (Backup / Restore) & HELP ================= */
+    const DEV_INFO = {
+      nama: 'Wisnu Hadi Santoso',
+      peran: 'Guru SLBN 1 Lubuk Basung',
+      deskripsi: 'ANGULA dikembangkan dengan penuh dedikasi oleh <b>Wisnu Hadi Santoso</b>, seorang pendidik yang percaya bahwa teknologi harus menjadi jembatan untuk memuliakan profesi guru. Aplikasi ini terus dikembangkan secara berkelanjutan untuk menjawab kebutuhan administrasi guru kelas dan wali kelas di Indonesia.',
+      motto: 'Memuliakan Guru, Mencerdaskan Generasi.',
+      foto: 'https://drive.google.com/thumbnail?id=1LBb65o9MgLG2UZzugHJFVQHoFIpB2mWM&sz=w500',
+      wa: '6281374919017',
+      waTampil: '+62 813-7491-9017',
+      email: 'haddi.alpha@gmail.com'
+    };
+
+    /** Dipanggil dari selectMenu() dan loadDashboard(). Mengembalikan true bila id ditangani. */
+    function renderMenuBaru_(id) {
+      const peta = {
+        'backup-data': renderBackupData,
+        'restore-data': renderRestoreData,
+        'tentang-aplikasi': renderTentangAplikasi,
+        'tentang-pengembang': renderTentangPengembang,
+        'bantuan': renderBantuan
+      };
+      if (!peta[id]) return false;
+      peta[id]();
+      return true;
+    }
+
+    function bkHeader_(judul, sub) {
+      return `<div class="page-header no-print"><div class="page-title"><h1>${esc(judul)}</h1><div class="page-subtitle">${esc(sub)}</div></div></div>`;
+    }
+    function bkTanggal_(ms) {
+      try { return new Date(ms).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }); }
+      catch (e) { return String(ms); }
+    }
+    function bkGagal_(err) {
+      return `<div class="card" style="color:var(--danger);">Gagal: ${esc((err && err.message) || err)}</div>`;
+    }
+
+    function bkTabelHtml_(mode) {
+      const list = state.bkList || [];
+      if (list.length === 0) {
+        return `<div style="text-align:center;padding:28px;color:var(--text-muted);">Belum ada file backup.${mode === 'backup' ? ' Klik <b>Buat Backup Sekarang</b>.' : ''}</div>`;
+      }
+      return `<div class="table-wrap"><table class="table" style="margin-bottom:0;">
+        <thead><tr><th>Nama File</th><th style="width:170px;">Dibuat</th><th style="width:90px;">Jenis</th><th style="width:${mode === 'backup' ? 270 : 130}px;text-align:center;">Aksi</th></tr></thead>
+        <tbody>${list.map(b => `<tr>
+          <td style="word-break:break-all;">${esc(b.name)}</td>
+          <td>${esc(bkTanggal_(b.created))}</td>
+          <td><span class="badge ${b.otomatis ? 'badge-nonaktif' : 'badge-aktif'}">${b.otomatis ? 'Otomatis' : 'Manual'}</span></td>
+          <td style="text-align:center;white-space:nowrap;">${mode === 'backup'
+            ? `<a class="btn btn-white btn-sm" href="${esc(b.url)}" target="_blank" rel="noopener">Buka</a>
+               <button class="btn btn-white btn-sm" type="button" onclick="bkUnduh('${esc(b.id)}', this)">${svg('download', 12)} Unduh</button>
+               <button class="btn btn-danger btn-sm" type="button" onclick="bkHapus('${esc(b.id)}')">${svg('trash', 12)} Hapus</button>`
+            : `<button class="btn btn-slate btn-sm" type="button" onclick="bkPulihkan('${esc(b.id)}')">${svg('upload', 12)} Pulihkan</button>`}
+          </td></tr>`).join('')}</tbody></table></div>`;
+    }
+
+    function bkMuat_(menuId, selesai) {
+      google.script.run
+        .withSuccessHandler(list => {
+          if (state.currentMenu !== menuId) return;
+          state.bkList = list || [];
+          selesai();
+        })
+        .withFailureHandler(err => {
+          if (state.currentMenu !== menuId) return;
+          const el = document.getElementById('bkIsi');
+          if (el) el.innerHTML = bkGagal_(err);
+        })
+        .getDaftarBackup();
+    }
+
+    function renderBackupData() {
+      document.getElementById('main').innerHTML = bkHeader_('Backup Data', 'Salinan lengkap database ANGULA, tersimpan di Google Drive Anda sendiri.') + `
+        <div class="card" style="margin-bottom:16px;">
+          <div class="card-title">Buat Cadangan</div>
+          <p class="card-subtitle" style="margin:4px 0 14px;">Backup berisi seluruh data (rombel, murid, nilai, jurnal, dll.) dan disimpan di folder
+            <b>💝_WISNU_untuk_GURU_INDONESIA / ANGULA / Backup</b>. Foto tetap berada di <b>Folder foto</b>.</p>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <button class="btn btn-slate" type="button" id="btnBuatBackup" onclick="bkBuat()">${svg('download', 15)} Buat Backup Sekarang</button>
+            <button class="btn btn-white" type="button" onclick="bkUnduh('', this)">${svg('download', 15)} Unduh Data ke Komputer</button>
+          </div>
+        </div>
+        <div class="card"><div class="card-title" style="margin-bottom:10px;">Daftar Backup</div>
+          <div id="bkIsi" class="loading">Memuat daftar backup...</div></div>`;
+      bkMuat_('backup-data', () => { document.getElementById('bkIsi').className = ''; document.getElementById('bkIsi').innerHTML = bkTabelHtml_('backup'); });
+    }
+
+    function renderRestoreData() {
+      document.getElementById('main').innerHTML = bkHeader_('Restore Data', 'Kembalikan database ke kondisi dari salah satu file backup.') + `
+        <div class="card" style="margin-bottom:16px;border:1px solid #fecaca;background:var(--danger-bg);color:#7f1d1d;">
+          <b>Perhatian.</b> Restore akan <b>menimpa seluruh data saat ini</b> dengan data dari backup yang dipilih.
+          Sebelum menimpa, ANGULA otomatis membuat backup pengaman bernama <i>…_sebelum_restore</i> sehingga Anda tetap bisa kembali.
+        </div>
+        <div class="card" style="margin-bottom:16px;">
+          <div class="card-title">Pulihkan dari File di Komputer</div>
+          <p class="card-subtitle" style="margin:4px 0 14px;">Pilih file <b>.json</b> hasil unduhan backup ANGULA.</p>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+            <input type="file" id="bkFileInput" accept=".json,application/json" onchange="bkPilihFile(this)">
+            <button class="btn btn-slate" type="button" id="btnRestoreFile" onclick="bkRestoreDariFile()" disabled>${svg('upload', 15)} Pulihkan dari File</button>
+          </div>
+          <div id="bkFileInfo" class="card-subtitle" style="margin-top:10px;">Belum ada file dipilih.</div>
+        </div>
+        <div class="card"><div class="card-title" style="margin-bottom:10px;">Pilih Backup</div>
+          <div id="bkIsi" class="loading">Memuat daftar backup...</div></div>`;
+      bkMuat_('restore-data', () => { document.getElementById('bkIsi').className = ''; document.getElementById('bkIsi').innerHTML = bkTabelHtml_('restore'); });
+    }
+
+    function bkBuat() {
+      const btn = document.getElementById('btnBuatBackup');
+      if (btn) { btn.disabled = true; btn.textContent = 'Membuat backup…'; }
+      google.script.run
+        .withSuccessHandler(() => { toast('Backup berhasil dibuat.'); if (state.currentMenu === 'backup-data') renderBackupData(); })
+        .withFailureHandler(err => {
+          if (btn) { btn.disabled = false; btn.innerHTML = svg('download', 15) + ' Buat Backup Sekarang'; }
+          toast('Gagal membuat backup: ' + ((err && err.message) || err));
+        })
+        .buatBackupData();
+    }
+
+    async function bkHapus(id) {
+      if (!await angulaConfirm('Hapus file backup ini? File dipindahkan ke Sampah Google Drive Anda.', 'Hapus Backup')) return;
+      google.script.run
+        .withSuccessHandler(list => {
+          state.bkList = list || [];
+          const el = document.getElementById('bkIsi');
+          if (el) el.innerHTML = bkTabelHtml_('backup');
+          toast('Backup dihapus.');
+        })
+        .withFailureHandler(err => toast('Gagal: ' + ((err && err.message) || err)))
+        .hapusBackupData(id);
+    }
+
+    /* ---------- Unduh backup ke komputer ---------- */
+    function bkUnduh(backupId, btn) {
+      const asli = btn ? btn.innerHTML : '';
+      if (btn) { btn.disabled = true; btn.textContent = 'Menyiapkan…'; }
+      const pulih = () => { if (btn) { btn.disabled = false; btn.innerHTML = asli; } };
+      google.script.run
+        .withSuccessHandler(r => {
+          pulih();
+          try {
+            const blob = new Blob([r.json], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url; a.download = r.filename;
+            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 3000);
+            toast('File backup diunduh: ' + r.filename);
+          } catch (e) { toast('Gagal menyimpan file: ' + ((e && e.message) || e)); }
+        })
+        .withFailureHandler(err => { pulih(); toast('Gagal mengunduh: ' + ((err && err.message) || err)); })
+        .unduhBackupData(backupId || '');
+    }
+
+    /* ---------- Restore dari file di komputer ---------- */
+    function bkPilihFile(input) {
+      const f = input && input.files && input.files[0];
+      const info = document.getElementById('bkFileInfo');
+      const btn = document.getElementById('btnRestoreFile');
+      if (!f) { if (info) info.textContent = 'Belum ada file dipilih.'; if (btn) btn.disabled = true; return; }
+      if (info) info.textContent = f.name + ' (' + Math.round(f.size / 1024) + ' KB)';
+      if (btn) btn.disabled = false;
+    }
+
+    async function bkRestoreDariFile() {
+      const input = document.getElementById('bkFileInput');
+      const f = input && input.files && input.files[0];
+      if (!f) { toast('Pilih file backup (.json) terlebih dahulu.'); return; }
+      if (f.size > 30 * 1024 * 1024) { toast('File terlalu besar (maks. 30 MB). Pastikan ini file backup ANGULA.'); return; }
+      const ok = await angulaConfirm(
+        'Seluruh data saat ini akan DITIMPA dengan isi file:\\n\\n' + f.name +
+        '\\n\\nBackup pengaman otomatis dibuat lebih dulu. Lanjutkan?', 'Restore dari File');
+      if (!ok) return;
+      document.getElementById('main').innerHTML = '<div class="loading">Membaca file…</div>';
+      const reader = new FileReader();
+      reader.onerror = () => {
+        document.getElementById('main').innerHTML = bkGagal_('File tidak dapat dibaca.') +
+          '<div style="margin-top:12px;"><button class="btn btn-slate" type="button" onclick="renderRestoreData()">Kembali</button></div>';
+      };
+      reader.onload = () => {
+        document.getElementById('main').innerHTML = '<div class="loading">Memulihkan data… jangan tutup halaman ini (bisa 30–60 detik).</div>';
+        google.script.run
+          .withSuccessHandler(r => {
+            bkResetCache_();
+            toast('Data berhasil dipulihkan dari file. Backup pengaman: ' + ((r && r.pengaman) || '-'));
+            state.currentMenu = 'dashboard';
+            setActiveMenu('dashboard');
+            loadDashboard();
+          })
+          .withFailureHandler(err => {
+            document.getElementById('main').innerHTML = bkGagal_(err) +
+              '<div style="margin-top:12px;"><button class="btn btn-slate" type="button" onclick="renderRestoreData()">Kembali</button></div>';
+          })
+          .restoreDataDariFile(String(reader.result));
+      };
+      reader.readAsText(f, 'utf-8');
+    }
+
+    function bkResetCache_() {
+      Object.assign(state, {
+        dashboard: null, listTA: [], listRombel: [], kurikulerItems: [], masterMapel: [], muridList: [], riwayatList: [],
+        orgSavedList: [], orgSelectedKelasId: '', orgSelectedTA: '', orgMatrixRows: [], orgEkskulRows: [],
+        jdwList: [], jdwOrgList: [], jdwSelectedKelasId: '', jdwSelectedTA: '', jdwGrid: {}, jdwConfig: {},
+        presensiList: [], presensiRecords: {}, presensiSelectedKelasId: '',
+        kkLoaded: false, kkTPList: [], kkDPLList: [], kkEkskulKompList: [], kkOrgList: [], kkSelectedKelasId: ''
+      });
+      [nilaiState, raporState, dokState].forEach(st => { if (st) { st.data = null; st.kelasId = ''; st.dirty = false; } });
+    }
+
+    async function bkPulihkan(id) {
+      const b = (state.bkList || []).find(x => x.id === id);
+      const ok = await angulaConfirm(
+        'Seluruh data saat ini akan DITIMPA dengan data dari backup:\n\n' + (b ? b.name + '\n(' + bkTanggal_(b.created) + ')' : id) +
+        '\n\nBackup pengaman otomatis dibuat lebih dulu. Lanjutkan?', 'Restore Data');
+      if (!ok) return;
+      document.getElementById('main').innerHTML = '<div class="loading">Memulihkan data… jangan tutup halaman ini (bisa 30–60 detik).</div>';
+      google.script.run
+        .withSuccessHandler(r => {
+          bkResetCache_();
+          toast('Data berhasil dipulihkan. Backup pengaman: ' + ((r && r.pengaman) || '-'));
+          state.currentMenu = 'dashboard';
+          setActiveMenu('dashboard');
+          loadDashboard();
+        })
+        .withFailureHandler(err => {
+          document.getElementById('main').innerHTML = bkGagal_(err) +
+            '<div style="margin-top:12px;"><button class="btn btn-slate" type="button" onclick="renderRestoreData()">Kembali</button></div>';
+        })
+        .restoreDataDariBackup(id);
+    }
+
+    function renderTentangAplikasi() {
+      const ver = (state.dashboard && state.dashboard.appVersion) || '-';
+      const modul = (judul, items) => `
+        <div style="background:var(--canvas-bg);padding:18px;border-radius:12px;border:1px solid var(--border-light);">
+          <h4 style="color:var(--green-dark);margin:0 0 10px;font-size:14.5px;font-weight:800;">${judul}</h4>
+          <ul style="margin-left:18px;font-size:13px;color:var(--text-muted);line-height:1.7;">
+            ${items.map(i => '<li><b style="color:var(--text-main);">' + i[0] + '</b> ' + i[1] + '</li>').join('')}
+          </ul>
+        </div>`;
+
+      document.getElementById('main').innerHTML = bkHeader_('Tentang Aplikasi', 'ANGULA — Administrasi Guru & Wali Kelas') + `
+        <div class="card" style="padding:36px;line-height:1.8;max-width:900px;">
+          <div style="text-align:center;margin-bottom:26px;">
+            <h1 style="color:var(--green-dark);font-size:28px;font-weight:800;margin-bottom:6px;">🌟 ANGULA</h1>
+            <h3 style="color:var(--text-muted);font-size:15px;font-weight:600;">Administrasi Guru &amp; Wali Kelas</h3>
+            <div class="card-subtitle" style="margin-top:6px;">Versi ${esc(ver)}</div>
+          </div>
+
+          <p style="font-size:14px;margin-bottom:16px;text-align:justify;">
+            <b>ANGULA</b> adalah platform <i>web-app</i> yang dirancang untuk mempermudah, mempercepat, dan merapikan seluruh administrasi
+            guru kelas dan wali kelas. Dibangun di atas <b>Google Workspace (Google Apps Script)</b>, ANGULA memastikan data Anda
+            tersimpan dengan aman, privat, dan dapat diakses kapan saja.
+          </p>
+          <p style="font-size:14px;margin-bottom:26px;text-align:justify;">
+            Aplikasi ini hadir sebagai "asisten pribadi digital" yang memahami beratnya beban administratif guru, sehingga Anda bisa
+            lebih fokus pada hal yang paling utama: <b>Mendidik dan Mengajar Murid.</b>
+          </p>
+
+          <hr style="border:none;border-top:1px dashed var(--border-light);margin:26px 0;">
+
+          <h3 style="color:var(--green-dark);font-size:17px;font-weight:800;margin-bottom:6px;">✨ Fitur Unggulan</h3>
+          <p style="font-size:13.5px;margin-bottom:16px;">Modul-modul ANGULA saling terintegrasi, mulai dari data dasar hingga rapor:</p>
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-bottom:26px;">
+            ${modul('1. Manajemen Data Terpusat', [
+              ['Profil & Identitas:', 'kelola data sekolah, biodata guru, dan logo instansi.'],
+              ['Data Akademik:', 'kelola tahun ajaran, rombel, kurikuler, dan data murid lengkap dengan foto.'],
+              ['Database Mandiri:', 'semua data tersimpan di Google Spreadsheet pribadi Anda.']
+            ])}
+            ${modul('2. Administrasi Kelas', [
+              ['Pengorganisasian:', 'susun struktur dan pembagian tugas kelas.'],
+              ['Penjadwalan:', 'jadwal mingguan otomatis & manual, siap cetak PDF.'],
+              ['Dokumen Kelas:', 'cover, jadwal, struktur, denah, dan inventaris kelas.']
+            ])}
+            ${modul('3. Kegiatan Harian', [
+              ['Presensi:', 'hadir, sakit, izin, alpa dengan rekap & predikat kehadiran otomatis.'],
+              ['7KAIH:', 'catat pembiasaan harian murid.'],
+              ['Jurnal Kelas:', 'catatan pembelajaran harian, kehadiran terisi otomatis dari Presensi.']
+            ])}
+            ${modul('4. Pembimbingan', [
+              ['Prestasi & Bimbingan Murid:', 'dokumentasi prestasi dan catatan bimbingan.'],
+              ['Panggilan Orangtua & Home Visit:', 'rekam tindak lanjut ke keluarga murid.'],
+              ['Mutasi:', 'riwayat kenaikan rombel, pindah, keluar, dan kelulusan.']
+            ])}
+            ${modul('5. Penilaian & Rapor', [
+              ['Nilai:', 'Intrakurikuler, Kokurikuler, dan Ekstrakurikuler, plus Rekap Nilai.'],
+              ['Rapor:', 'cover, identitas, nilai, rekap kenaikan kelas, dan serah terima rapor.'],
+              ['Cetak PDF:', 'seluruh dokumen siap cetak.']
+            ])}
+            ${modul('6. Backup & Restore', [
+              ['Backup Data:', 'salinan lengkap database ke Google Drive Anda.'],
+              ['Restore Data:', 'kembalikan data kapan saja, dengan backup pengaman otomatis.']
+            ])}
+          </div>
+
+          <div style="border:2px solid var(--success);background:var(--success-bg);padding:22px;border-radius:12px;">
+            <h3 style="color:#065F46;font-size:16px;font-weight:800;margin-bottom:10px;">🔒 Keamanan dan Privasi Data</h3>
+            <p style="font-size:13.5px;color:#047857;margin-bottom:10px;">
+              Kami menjunjung tinggi privasi Anda. ANGULA menggunakan arsitektur berbasis Cloud milik Anda sendiri.</p>
+            <ul style="margin-left:20px;font-size:13.5px;color:#047857;line-height:1.7;">
+              <li>Data (Spreadsheet, foto) tersimpan di folder <b>💝_WISNU_untuk_GURU_INDONESIA / ANGULA</b> di Google Drive pribadi Anda.</li>
+              <li><b>Pengembang tidak memiliki akses</b> untuk melihat, membaca, atau memodifikasi data Anda.</li>
+            </ul>
+          </div>
+        </div>`;
+    }
+
+    function renderTentangPengembang() {
+      document.getElementById('main').innerHTML = bkHeader_('Tentang Pengembang', 'Kenali orang di balik aplikasi ini.') + `
+        <div class="card" style="padding:44px 36px;text-align:center;max-width:620px;margin:0 auto;">
+          <div style="width:140px;height:140px;border-radius:50%;overflow:hidden;margin:0 auto 20px;border:4px solid var(--green-pill);box-shadow:0 6px 15px rgba(0,0,0,0.1);background:#fff;position:relative;">
+            <img src="${esc(DEV_INFO.foto)}" alt="${esc(DEV_INFO.nama)}" referrerpolicy="no-referrer"
+                 style="width:100%;height:100%;object-fit:cover;object-position:center top;display:block;"
+                 onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+            <div style="display:none;position:absolute;inset:0;align-items:center;justify-content:center;color:var(--green-dark);">${svg('user', 56)}</div>
+          </div>
+          <h2 style="color:var(--green-dark);font-size:24px;font-weight:800;margin-bottom:4px;">${esc(DEV_INFO.nama)}</h2>
+          <p style="font-size:14px;color:var(--text-muted);font-weight:600;margin-bottom:18px;">${esc(DEV_INFO.peran)}</p>
+
+          <hr style="border:none;border-top:1px dashed var(--border-light);margin:18px 0;">
+
+          <p style="font-size:14.5px;line-height:1.8;text-align:justify;margin-bottom:22px;">${DEV_INFO.deskripsi}</p>
+
+          <div style="background:var(--canvas-bg);padding:18px 22px;border-radius:12px;border-left:4px solid var(--green-light);display:inline-block;">
+            <p style="font-size:16px;font-style:italic;font-weight:600;color:var(--green-dark);margin:0;">“${esc(DEV_INFO.motto)}”</p>
+          </div>
+        </div>`;
+    }
+
+    function renderBantuan() {
+      const kartu = (href, bg, bd, ik, jd, tk, ikon, judul, teks) => `
+        <a href="${href}" target="_blank" rel="noopener"
+           style="display:flex;align-items:center;gap:16px;background:${bg};border:1px solid ${bd};padding:18px 20px;border-radius:12px;text-decoration:none;">
+          <div style="width:50px;height:50px;background:${ik};border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;flex-shrink:0;">${svg(ikon, 22)}</div>
+          <div>
+            <h4 style="color:${jd};font-size:16px;font-weight:700;margin:0 0 4px;">${judul}</h4>
+            <p style="color:${tk};font-size:14px;margin:0;font-weight:500;">${esc(teks)}</p>
+          </div>
+        </a>`;
+
+      document.getElementById('main').innerHTML = bkHeader_('Bantuan & Kontak', 'Hubungi pengembang bila Anda memerlukan bantuan.') + `
+        <div class="card" style="padding:36px;max-width:620px;margin:0 auto;">
+          <div style="text-align:center;margin-bottom:26px;">
+            <h3 style="color:var(--green-dark);font-size:20px;font-weight:800;margin-bottom:8px;">Butuh Bantuan?</h3>
+            <p style="color:var(--text-muted);font-size:14px;line-height:1.7;">Jika Anda mengalami kendala teknis, menemukan bug, atau memiliki saran pengembangan aplikasi, silakan hubungi pengembang melalui kontak di bawah ini:</p>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:14px;">
+            ${kartu('https://wa.me/' + esc(DEV_INFO.wa), '#ECFDF5', '#10B981', '#10B981', '#065F46', '#047857', 'phone', 'WhatsApp', DEV_INFO.waTampil)}
+            ${kartu('mailto:' + esc(DEV_INFO.email), '#EFF6FF', '#3B82F6', '#3B82F6', '#1E40AF', '#2563EB', 'mail', 'Email', DEV_INFO.email)}
+          </div>
+          <p class="card-subtitle" style="margin:18px 0 0;text-align:center;">Tips: sertakan nama menu yang bermasalah dan tangkapan layar agar masalah lebih cepat dibantu.</p>
+        </div>`;
+    }
+
+
+function renderPlaceholder(id) {
+      const label = MENU.flatMap(g => g.items).find(i => i.id === id)?.label || id;
+      document.getElementById('main').innerHTML = `
+        <div class="page-header">
+          <div class="page-title">
+            <h1>${esc(label)}</h1>
+            <div class="page-subtitle">Modul lanjutan aplikasi administrasi guru kelas & wali kelas.</div>
+          </div>
+        </div>
+        <div class="card placeholder">
+          <div style="width:52px; height:52px; border-radius:14px; background:var(--green-soft); color:var(--green-dark); display:flex; align-items: center; justify-content:center; margin-bottom:14px;">
+            ${svg('layers', 24)}
+          </div>
+          <h3 style="font-size:17px; font-weight:800; color:#182420; margin-bottom:6px;">Modul ${esc(label)}</h3>
+          <p style="font-size:13px; max-width:420px; line-height:1.5;">Halaman ini siap dibangun pada tahap pengembangan berikutnya mengikuti fondasi data yang telah aktif.</p>
+        </div>
+      `;
+    }
+
+    function esc(v) {
+      if (v === null || v === undefined || v === false) return '';
+      return String(v)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function todayStrClient() {
+      const d = new Date();
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+
+    let toastTimer;
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
+    }
+
+</script>

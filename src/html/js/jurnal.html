@@ -1,0 +1,575 @@
+<script>
+    /* ================= JURNAL KELAS ================= */
+    if (!window.jurnalState) {
+      window.jurnalState = {
+        kelasId: '', semester: '', pola: '', tanggal: '',
+        tab: 'tulis', bulan: '',
+        rombelList: [], muridList: [], jurnalList: [], presensi: [], jadwalList: [],
+        draft: { entries: [], catatanUmum: '', tindakLanjut: '' },
+        dirty: false, saving: false, _req: 0
+      };
+    }
+
+    function jrnSettings_() { return (state.dashboard && state.dashboard.settings) || {}; }
+
+    function jrnRombel_() {
+      const ks = window.jurnalState;
+      const list = ks.rombelList || [];
+      if (!list.length) return null;
+      return list.find(r => String(r.id) === String(ks.kelasId)) || list[0];
+    }
+
+    function jrnSemester_() { return window.jurnalState.semester || jrnSettings_().SemesterAktif || 'Ganjil'; }
+    function jrnTA_() {
+      const rm = jrnRombel_();
+      return (rm && rm.tahunAjaran) || jrnSettings_().TahunAjaranAktif || '';
+    }
+
+    function jrnMurid_() {
+      const rm = jrnRombel_();
+      if (!rm) return [];
+      return (window.jurnalState.muridList || []).filter(m =>
+        String(m.kelasId) === String(rm.id) && (m.statusMurid || 'Aktif') === 'Aktif'
+      );
+    }
+
+    function jrnYmd_(d) {
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+    function jrnHari_(ymd) {
+      const d = new Date(ymd + 'T00:00:00');
+      return isNaN(d.getTime()) ? '' : ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'][d.getDay()];
+    }
+    function jrnTanggalPanjang_(ymd) {
+      const d = new Date(ymd + 'T00:00:00');
+      if (isNaN(d.getTime())) return ymd || '-';
+      return d.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    }
+    function jrnTanggalPendek_(ymd) {
+      const d = new Date(ymd + 'T00:00:00');
+      if (isNaN(d.getTime())) return ymd || '-';
+      return d.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+    }
+    function jrnBulanPanjang_(ym) {
+      const d = new Date(ym + '-01T00:00:00');
+      return isNaN(d.getTime()) ? (ym || '-') : d.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+    }
+    function jrnNewId_() { return 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+    /* ---------- muat data ---------- */
+    function renderJurnalKelas() {
+      const ks = window.jurnalState;
+      if (!ks.tanggal) ks.tanggal = todayStrClient();
+      if (!ks.bulan) ks.bulan = ks.tanggal.slice(0, 7);
+      document.getElementById('main').innerHTML = '<div class="loading">Memuat jurnal kelas...</div>';
+      fetchJurnal_(ks.kelasId);
+    }
+
+    function fetchJurnal_(kelasId) {
+      const ks = window.jurnalState;
+      const req = ++ks._req;
+      google.script.run
+        .withSuccessHandler(res => {
+          if (req !== ks._req || state.currentMenu !== 'jurnal-kelas') return;
+          ks.rombelList = (res && res.rombelList) || [];
+          ks.muridList = (res && res.muridList) || [];
+          ks.kelasId = String((res && res.kelasId) || '');
+          ks.jurnalList = (res && res.jurnalList) || [];
+          ks.presensi = (res && res.presensi) || [];
+          ks.jadwalList = (res && res.jadwalList) || [];
+          jrnBuildDraft_();
+          renderJrnView_();
+        })
+        .withFailureHandler(err => {
+          if (req !== ks._req || state.currentMenu !== 'jurnal-kelas') return;
+          document.getElementById('main').innerHTML =
+            `<div class="card" style="padding:24px;color:#b91c1c;">Gagal memuat jurnal kelas: ${esc((err && err.message) || err)}</div>`;
+        })
+        .getJurnalData(kelasId || '');
+    }
+
+    function jrnBuildDraft_() {
+      const ks = window.jurnalState;
+      const rm = jrnRombel_();
+      const found = rm && (ks.jurnalList || []).find(j => String(j.kelasId) === String(rm.id) && j.tanggal === ks.tanggal);
+      ks.draft = found
+        ? {
+            entries: (found.entries || []).map(e => ({ id: e.id || jrnNewId_(), jam: e.jam || '', mapel: e.mapel || '', materi: e.materi || '', kegiatan: e.kegiatan || '', catatan: e.catatan || '' })),
+            catatanUmum: found.catatanUmum || '',
+            tindakLanjut: found.tindakLanjut || ''
+          }
+        : { entries: [], catatanUmum: '', tindakLanjut: '' };
+      ks.dirty = false;
+    }
+
+    function jrnSaved_(tanggal) {
+      const rm = jrnRombel_();
+      return rm && (window.jurnalState.jurnalList || []).find(j => String(j.kelasId) === String(rm.id) && j.tanggal === tanggal);
+    }
+
+    /* ---------- jadwal & kehadiran ---------- */
+    function jrnJadwal_() {
+      const ks = window.jurnalState;
+      const rm = jrnRombel_();
+      if (!rm) return { item: null, polas: [] };
+      const sem = jrnSemester_();
+      const ta = jrnTA_();
+      const list = (ks.jadwalList || []).filter(x =>
+        String(x.kelasId) === String(rm.id) &&
+        String(x.semester) === String(sem) &&
+        (!x.tahunAjaran || !ta || normStr_(x.tahunAjaran) === normStr_(ta))
+      );
+      const polas = [];
+      list.forEach(x => { if (polas.indexOf(x.polaJadwal) === -1) polas.push(x.polaJadwal); });
+      const item = list.find(x => x.polaJadwal === ks.pola) || list.find(x => x.polaJadwal === 'POLA_1') || list[0] || null;
+      return { item: item, polas: polas };
+    }
+
+    function jrnPolaLabel_(p) { return String(p || '').replace('POLA_', 'Pola '); }
+
+    function jrnMapelOptions_() {
+      const names = [];
+      const add = n => { n = String(n || '').trim(); if (n && names.indexOf(n) === -1) names.push(n); };
+      const j = jrnJadwal_().item;
+      if (j && j.grid) Object.keys(j.grid).forEach(k => { const c = j.grid[k]; if (c && c.tipe === 'MAPEL') add(c.nama); });
+      ((window.jurnalState.draft || {}).entries || []).forEach(e => add(e.mapel));
+      return names;
+    }
+
+    function jrnKehadiran_(tanggal) {
+      const ks = window.jurnalState;
+      const murid = jrnMurid_();
+      const byId = {};
+      murid.forEach(m => { byId[m.id] = m; });
+      const prio = { A: 4, S: 3, I: 2, H: 1 }; // jika ada beberapa sesi di hari yang sama, status terburuk dipakai
+      const best = {};
+      let any = false;
+      (ks.presensi || []).forEach(p => {
+        if (p.tanggal !== tanggal || !byId[p.muridId]) return;
+        const st = String(p.status || '').toUpperCase();
+        if (!prio[st]) return;
+        any = true;
+        if (!best[p.muridId] || prio[st] > prio[best[p.muridId]]) best[p.muridId] = st;
+      });
+      const res = { has: any, H: 0, S: 0, I: 0, A: 0, belum: 0, total: murid.length, nama: { S: [], I: [], A: [] } };
+      murid.forEach(m => {
+        const st = best[m.id];
+        if (!st) { res.belum++; return; }
+        res[st]++;
+        if (st !== 'H') res.nama[st].push(m.namaPesertaDidik || '-');
+      });
+      return res;
+    }
+
+    function jrnKehadiranTeks_(tanggal) {
+      const k = jrnKehadiran_(tanggal);
+      if (!k.has) return '-';
+      const parts = ['Hadir ' + k.H + '/' + k.total];
+      if (k.nama.S.length) parts.push('S: ' + k.nama.S.join(', '));
+      if (k.nama.I.length) parts.push('I: ' + k.nama.I.join(', '));
+      if (k.nama.A.length) parts.push('A: ' + k.nama.A.join(', '));
+      return parts.join(' • ');
+    }
+
+    /* ---------- filter & navigasi ---------- */
+    async function onJrnFilter(kind, value) {
+      const ks = window.jurnalState;
+      if ((kind === 'kelas' || kind === 'tanggal') && ks.dirty &&
+          !(await angulaConfirm('Ada isian jurnal yang belum disimpan. Lanjutkan dan buang perubahan?', 'Perubahan Belum Disimpan'))) {
+        renderJrnView_();
+        return;
+      }
+      if (kind === 'kelas') {
+        ks.kelasId = value;
+        ks.dirty = false;
+        document.getElementById('main').innerHTML = '<div class="loading">Memuat jurnal kelas...</div>';
+        fetchJurnal_(value);
+        return;
+      }
+      if (kind === 'tanggal') {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) { renderJrnView_(); return; }
+        ks.tanggal = value;
+        jrnBuildDraft_();
+      } else if (kind === 'semester') {
+        ks.semester = value;
+      } else if (kind === 'pola') {
+        ks.pola = value;
+      } else if (kind === 'bulan') {
+        if (/^\d{4}-\d{2}$/.test(value)) ks.bulan = value;
+      }
+      renderJrnView_();
+    }
+
+    function jrnGeserTanggal(delta) {
+      const ks = window.jurnalState;
+      const d = new Date((ks.tanggal || todayStrClient()) + 'T00:00:00');
+      d.setDate(d.getDate() + delta);
+      onJrnFilter('tanggal', jrnYmd_(d));
+    }
+
+    function setJrnTab(tab) {
+      window.jurnalState.tab = tab;
+      renderJrnView_();
+    }
+
+    async function jrnBuka(tanggal) {
+      const ks = window.jurnalState;
+      if (ks.dirty && !(await angulaConfirm('Ada isian jurnal yang belum disimpan. Lanjutkan dan buang perubahan?', 'Perubahan Belum Disimpan'))) return;
+      ks.tanggal = tanggal;
+      ks.tab = 'tulis';
+      jrnBuildDraft_();
+      renderJrnView_();
+    }
+
+    /* ---------- edit entri ---------- */
+    function jrnMarkDirty_() {
+      const ks = window.jurnalState;
+      if (ks.dirty) return;
+      ks.dirty = true;
+      const b = document.getElementById('jrnDirtyBadge');
+      if (b) b.style.display = 'inline-flex';
+    }
+
+    function jrnSetField(id, field, val) {
+      const e = window.jurnalState.draft.entries.find(x => x.id === id);
+      if (!e) return;
+      e[field] = String(val || '');
+      jrnMarkDirty_();
+    }
+
+    function jrnSetTeks(field, val) {
+      window.jurnalState.draft[field] = String(val || '');
+      jrnMarkDirty_();
+    }
+
+    function jrnTambahEntri() {
+      const ks = window.jurnalState;
+      if (ks.draft.entries.length >= 15) { showToast('Maksimal 15 entri per hari.', 'error'); return; }
+      ks.draft.entries.push({ id: jrnNewId_(), jam: '', mapel: '', materi: '', kegiatan: '', catatan: '' });
+      ks.dirty = true;
+      renderJrnView_();
+    }
+
+    function jrnHapusEntri(id) {
+      const ks = window.jurnalState;
+      ks.draft.entries = ks.draft.entries.filter(x => x.id !== id);
+      ks.dirty = true;
+      renderJrnView_();
+    }
+
+    async function jrnIsiDariJadwal() {
+      const ks = window.jurnalState;
+      const j = jrnJadwal_().item;
+      const hari = jrnHari_(ks.tanggal);
+      if (!j) { showToast('Belum ada jadwal untuk rombel & semester ini di menu Penjadwalan.', 'error'); return; }
+
+      const slots = [];
+      const grid = j.grid || {};
+      Object.keys(grid).forEach(key => {
+        const idx = key.lastIndexOf('_');
+        if (key.slice(0, idx) !== hari) return;
+        const c = grid[key];
+        if (c && c.tipe === 'MAPEL' && c.nama) slots.push({ jp: Number(key.slice(idx + 1)), nama: String(c.nama) });
+      });
+      slots.sort((a, b) => a.jp - b.jp);
+
+      const groups = [];
+      slots.forEach(s => {
+        const g = groups[groups.length - 1];
+        if (g && g.nama === s.nama && s.jp === g.to + 1) g.to = s.jp;
+        else groups.push({ nama: s.nama, from: s.jp, to: s.jp });
+      });
+
+      if (!groups.length) { showToast('Tidak ada mapel terjadwal pada hari ' + (hari || '-') + '.', 'error'); return; }
+
+      const ada = ks.draft.entries.map(e => normStr_(e.mapel));
+      const baru = groups.filter(g => ada.indexOf(normStr_(g.nama)) === -1);
+      if (!baru.length) { showToast('Semua mapel pada jadwal hari ini sudah ada di jurnal.', 'info'); return; }
+      if (ks.draft.entries.length + baru.length > 15) { showToast('Entri melebihi batas 15 per hari.', 'error'); return; }
+
+      baru.forEach(g => ks.draft.entries.push({
+        id: jrnNewId_(),
+        jam: g.from === g.to ? String(g.from) : (g.from + '–' + g.to),
+        mapel: g.nama, materi: '', kegiatan: '', catatan: ''
+      }));
+      ks.dirty = true;
+      renderJrnView_();
+      showToast(baru.length + ' entri ditambahkan dari jadwal ' + hari + ' (' + jrnPolaLabel_(j.polaJadwal) + ').', 'success');
+    }
+
+    async function jrnHapusJurnal() {
+      const ks = window.jurnalState;
+      if (!await angulaConfirm('Hapus seluruh jurnal tanggal ' + jrnTanggalPanjang_(ks.tanggal) + ' dari spreadsheet?', 'Hapus Jurnal')) return;
+      ks.draft = { entries: [], catatanUmum: '', tindakLanjut: '' };
+      simpanJurnal();
+    }
+
+    function simpanJurnal() {
+      const ks = window.jurnalState;
+      const rm = jrnRombel_();
+      if (!rm) { showToast('Belum ada data rombel.', 'error'); return; }
+      if (ks.saving) return;
+      ks.saving = true;
+      showToast('Menyimpan jurnal...', 'info');
+      google.script.run
+        .withSuccessHandler(res => {
+          ks.saving = false;
+          ks.dirty = false;
+          if (res && Array.isArray(res.jurnalList)) ks.jurnalList = res.jurnalList;
+          showToast(res && res.tersimpan ? 'Jurnal tersimpan.' : 'Jurnal kosong, entri tanggal ini dihapus.', 'success');
+          if (state.currentMenu === 'jurnal-kelas') { jrnBuildDraft_(); renderJrnView_(); }
+        })
+        .withFailureHandler(err => {
+          ks.saving = false;
+          showToast((err && err.message) || 'Gagal menyimpan jurnal', 'error');
+        })
+        .saveJurnalKelas({
+          kelasId: rm.id,
+          tahunAjaran: jrnTA_(),
+          semester: jrnSemester_(),
+          tanggal: ks.tanggal,
+          entries: ks.draft.entries,
+          catatanUmum: ks.draft.catatanUmum,
+          tindakLanjut: ks.draft.tindakLanjut
+        });
+    }
+
+    /* ---------- tampilan ---------- */
+    function renderJrnView_() {
+      if (state.currentMenu !== 'jurnal-kelas') return;
+      document.getElementById('main').innerHTML = renderJrnPage_();
+    }
+
+    function renderJrnPage_() {
+      const ks = window.jurnalState;
+      const rm = jrnRombel_();
+
+      const header = `
+        <div class="page-header no-print">
+          <div class="page-title">
+            <h1>${svg('file', 18)} Jurnal Kelas</h1>
+            <div class="page-subtitle">Catatan pembelajaran harian: mapel, materi, kegiatan, kehadiran (otomatis dari Presensi), serta kendala dan tindak lanjut.</div>
+          </div>
+        </div>`;
+
+      if (!rm) {
+        return header + `
+          <div class="card">
+            <div class="card-title">Belum ada rombel</div>
+            <div class="card-subtitle">Tambahkan rombel dan murid terlebih dahulu pada menu Data Rombel dan Data &amp; Foto Murid.</div>
+          </div>`;
+      }
+
+      const sem = jrnSemester_();
+      const jd = jrnJadwal_();
+      const rombelOptions = (ks.rombelList || []).map(r =>
+        `<option value="${esc(r.id)}" ${String(r.id) === String(rm.id) ? 'selected' : ''}>${esc(r.namaKelas)} • ${esc(r.tahunAjaran)} (${esc(r.semester)})</option>`
+      ).join('');
+      const polaSelect = jd.polas.length > 1 ? `
+            <div>
+              <label class="jr-lbl">Pola Jadwal (untuk "Isi dari Jadwal")</label>
+              <select class="form-input" onchange="onJrnFilter('pola', this.value)">
+                ${jd.polas.map(p => `<option value="${esc(p)}" ${jd.item && jd.item.polaJadwal === p ? 'selected' : ''}>${esc(jrnPolaLabel_(p))}</option>`).join('')}
+              </select>
+            </div>` : '';
+
+      const tabs = `
+        <div class="tabs no-print">
+          <button type="button" class="tab-btn ${ks.tab === 'tulis' ? 'active' : ''}" onclick="setJrnTab('tulis')">${svg('edit', 14)} Tulis Jurnal</button>
+          <button type="button" class="tab-btn ${ks.tab === 'daftar' ? 'active' : ''}" onclick="setJrnTab('daftar')">${svg('printer', 14)} Daftar &amp; Cetak Bulanan</button>
+        </div>`;
+
+      const filters = `
+        <div class="card no-print" style="margin-bottom:16px;">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;">
+            <div>
+              <label class="jr-lbl">Rombel / Kelas</label>
+              <select class="form-input" onchange="onJrnFilter('kelas', this.value)">${rombelOptions}</select>
+            </div>
+            <div>
+              <label class="jr-lbl">Semester</label>
+              <select class="form-input" onchange="onJrnFilter('semester', this.value)">
+                <option value="Ganjil" ${sem === 'Ganjil' ? 'selected' : ''}>Ganjil</option>
+                <option value="Genap" ${sem === 'Genap' ? 'selected' : ''}>Genap</option>
+              </select>
+            </div>
+            ${polaSelect}
+          </div>
+        </div>`;
+
+      return header + tabs + filters + (ks.tab === 'daftar' ? renderJrnDaftar_(rm) : renderJrnTulis_(rm, jd));
+    }
+
+    function jrnEntryHtml_(e, idx) {
+      const id = esc(e.id);
+      return `
+        <div class="jr-entry">
+          <div class="jr-entry-head">
+            <span class="jr-entry-no">${idx + 1}</span><strong>Entri Pembelajaran</strong>
+            <button type="button" class="kaih-fill-btn" style="margin-left:auto;color:#b91c1c;" onclick="jrnHapusEntri('${id}')">${svg('trash', 12, '#dc2626')} Hapus</button>
+          </div>
+          <div class="jr-grid">
+            <div>
+              <label class="jr-lbl">Jam ke-</label>
+              <input type="text" class="form-input" maxlength="20" placeholder="1–2" value="${esc(e.jam)}" oninput="jrnSetField('${id}', 'jam', this.value)">
+            </div>
+            <div>
+              <label class="jr-lbl">Mata Pelajaran / Kegiatan</label>
+              <input type="text" class="form-input" list="jrnMapelList" maxlength="100" placeholder="Pilih atau ketik" value="${esc(e.mapel)}" oninput="jrnSetField('${id}', 'mapel', this.value)">
+            </div>
+            <div>
+              <label class="jr-lbl">Materi / Topik</label>
+              <input type="text" class="form-input" maxlength="400" placeholder="Materi pokok / tujuan pembelajaran" value="${esc(e.materi)}" oninput="jrnSetField('${id}', 'materi', this.value)">
+            </div>
+            <div class="jr-full">
+              <label class="jr-lbl">Kegiatan Pembelajaran</label>
+              <textarea class="form-input jr-area" rows="3" maxlength="1000" placeholder="Ringkasan kegiatan yang dilakukan" oninput="jrnSetField('${id}', 'kegiatan', this.value)">${esc(e.kegiatan)}</textarea>
+            </div>
+            <div class="jr-full">
+              <label class="jr-lbl">Catatan (kendala / keterlibatan murid)</label>
+              <textarea class="form-input jr-area" rows="2" maxlength="400" style="min-height:48px;" oninput="jrnSetField('${id}', 'catatan', this.value)">${esc(e.catatan)}</textarea>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function renderJrnTulis_(rm, jd) {
+      const ks = window.jurnalState;
+      const d = ks.draft;
+      const kh = jrnKehadiran_(ks.tanggal);
+      const hari = jrnHari_(ks.tanggal);
+      const weekend = hari === 'Sabtu' || hari === 'Minggu';
+      const tersimpan = !!jrnSaved_(ks.tanggal);
+
+      const namaList = ['S', 'I', 'A'].filter(k => kh.nama[k].length).map(k =>
+        `<div style="font-size:12px;color:var(--text-muted);margin-top:6px;"><strong>${k === 'S' ? 'Sakit' : (k === 'I' ? 'Izin' : 'Alpa')}:</strong> ${kh.nama[k].map(esc).join(', ')}</div>`
+      ).join('');
+
+      const kehadiranHtml = kh.has ? `
+          <div class="jr-chips">
+            <span class="jr-chip jr-chip-h">Hadir <b>${kh.H}</b></span>
+            <span class="jr-chip jr-chip-s">Sakit <b>${kh.S}</b></span>
+            <span class="jr-chip jr-chip-i">Izin <b>${kh.I}</b></span>
+            <span class="jr-chip jr-chip-a">Alpa <b>${kh.A}</b></span>
+            <span style="font-size:12px;color:var(--text-muted);">dari ${kh.total} murid aktif${kh.belum ? ' (' + kh.belum + ' belum tercatat)' : ''}</span>
+          </div>${namaList}` : `
+          <div style="font-size:12.5px;color:var(--text-muted);">Belum ada data presensi untuk tanggal ini. Isi di menu <strong>Presensi</strong>, kehadiran akan muncul di sini otomatis.</div>`;
+
+      const entries = d.entries.length
+        ? d.entries.map((e, i) => jrnEntryHtml_(e, i)).join('')
+        : `<div class="jr-empty">Belum ada entri pembelajaran.${weekend ? ' (Hari ' + esc(hari) + ' — akhir pekan.)' : ''}<br>Klik <strong>Isi dari Jadwal</strong> atau <strong>Tambah Entri</strong>.</div>`;
+
+      return `
+        <datalist id="jrnMapelList">${jrnMapelOptions_().map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist>
+
+        <div class="card" style="margin-bottom:16px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+            <div>
+              <div class="card-title">${esc(rm.namaKelas)} — ${esc(jrnTanggalPanjang_(ks.tanggal))}</div>
+              <div class="card-subtitle">TA ${esc(jrnTA_())} &bull; Semester <strong>${esc(jrnSemester_())}</strong> &bull; ${tersimpan ? 'Jurnal sudah tersimpan' : 'Belum ada jurnal tersimpan'}</div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <span class="kaih-dirty" id="jrnDirtyBadge" style="display:${ks.dirty ? 'inline-flex' : 'none'};">● Belum disimpan</span>
+              <button type="button" class="btn btn-white" onclick="jrnGeserTanggal(-1)" title="Hari sebelumnya">‹</button>
+              <input type="date" class="form-input" style="width:auto;" value="${esc(ks.tanggal)}" onchange="onJrnFilter('tanggal', this.value)">
+              <button type="button" class="btn btn-white" onclick="jrnGeserTanggal(1)" title="Hari berikutnya">›</button>
+              <button type="button" class="btn btn-white" onclick="onJrnFilter('tanggal', todayStrClient())">Hari Ini</button>
+              <button type="button" class="btn btn-primary" onclick="simpanJurnal()">${svg('check', 15)} Simpan</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:16px;">
+          <div class="card-title" style="margin-bottom:10px;">Kehadiran Murid</div>
+          ${kehadiranHtml}
+        </div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+            <div class="card-title">Kegiatan Pembelajaran</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-white" onclick="jrnIsiDariJadwal()" title="Ambil mapel hari ${esc(hari)} dari menu Penjadwalan">${svg('calendar', 14)} Isi dari Jadwal</button>
+              <button type="button" class="btn btn-white" onclick="jrnTambahEntri()">${svg('plus', 14)} Tambah Entri</button>
+            </div>
+          </div>
+          ${jd.item ? '' : '<div style="font-size:12px;color:var(--text-muted);margin-bottom:10px;">Belum ada jadwal untuk rombel &amp; semester ini, tombol "Isi dari Jadwal" belum bisa dipakai.</div>'}
+          ${entries}
+
+          <div class="jr-grid" style="margin-top:16px;">
+            <div class="jr-full">
+              <label class="jr-lbl">Catatan Umum Hari Ini (kejadian khusus, kendala, perilaku murid)</label>
+              <textarea class="form-input jr-area" rows="3" maxlength="2000" oninput="jrnSetTeks('catatanUmum', this.value)">${esc(d.catatanUmum)}</textarea>
+            </div>
+            <div class="jr-full">
+              <label class="jr-lbl">Tindak Lanjut / Rencana Besok</label>
+              <textarea class="form-input jr-area" rows="3" maxlength="2000" oninput="jrnSetTeks('tindakLanjut', this.value)">${esc(d.tindakLanjut)}</textarea>
+            </div>
+          </div>
+
+          <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:16px;">
+            <div>${tersimpan ? `<button type="button" class="btn btn-white" style="color:#b91c1c;" onclick="jrnHapusJurnal()">${svg('trash', 14, '#dc2626')} Hapus Jurnal Hari Ini</button>` : ''}</div>
+            <button type="button" class="btn btn-primary" onclick="simpanJurnal()">${svg('check', 15)} Simpan Jurnal</button>
+          </div>
+        </div>`;
+    }
+
+    function renderJrnDaftar_(rm) {
+      const ks = window.jurnalState;
+      const list = (ks.jurnalList || [])
+        .filter(j => String(j.kelasId) === String(rm.id) && String(j.tanggal).slice(0, 7) === ks.bulan)
+        .sort((a, b) => a.tanggal < b.tanggal ? -1 : 1);
+
+      const rows = list.map(j => {
+        const n = Math.max(j.entries.length, 1);
+        const kehadiran = esc(jrnKehadiranTeks_(j.tanggal));
+        const catatan = [j.catatanUmum ? 'Catatan: ' + j.catatanUmum : '', j.tindakLanjut ? 'Tindak lanjut: ' + j.tindakLanjut : ''].filter(Boolean).map(esc).join('<br>');
+        const first = j.entries[0] || { jam: '', mapel: '', materi: '', kegiatan: '', catatan: '' };
+        const cellsEntri = e => `
+            <td>${esc(e.jam)}</td><td>${esc(e.mapel)}</td><td>${esc(e.materi)}</td>
+            <td>${esc(e.kegiatan)}</td><td>${esc(e.catatan)}</td>`;
+        let html = `
+          <tr>
+            <td class="jr-tgl" rowspan="${n}">
+              ${esc(jrnTanggalPendek_(j.tanggal))}
+              <div class="no-print" style="margin-top:6px;"><button type="button" class="kaih-fill-btn" onclick="jrnBuka('${esc(j.tanggal)}')">Buka</button></div>
+            </td>
+            ${cellsEntri(first)}
+            <td rowspan="${n}">${kehadiran}</td>
+            <td rowspan="${n}">${catatan || '-'}</td>
+          </tr>`;
+        for (let i = 1; i < j.entries.length; i++) html += `<tr>${cellsEntri(j.entries[i])}</tr>`;
+        return html;
+      }).join('');
+
+      return `
+        <div class="card">
+          <div class="jr-print-head">
+            <div style="font-size:16px;font-weight:800;">JURNAL KELAS ${esc(String(rm.namaKelas).toUpperCase())}</div>
+            <div style="font-size:12px;">${esc(jrnBulanPanjang_(ks.bulan))} &bull; TA ${esc(jrnTA_())} &bull; Semester ${esc(jrnSemester_())}${rm.waliKelas ? ' &bull; Wali Kelas: ' + esc(rm.waliKelas) : ''}</div>
+          </div>
+          <div class="no-print" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
+            <div>
+              <div class="card-title">Jurnal ${esc(rm.namaKelas)} — ${esc(jrnBulanPanjang_(ks.bulan))}</div>
+              <div class="card-subtitle"><strong>${list.length}</strong> hari berjurnal pada bulan ini</div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <input type="month" class="form-input" style="width:auto;" value="${esc(ks.bulan)}" onchange="onJrnFilter('bulan', this.value)">
+              <button type="button" class="btn btn-white" onclick="window.print()">${svg('printer', 14)} Cetak</button>
+            </div>
+          </div>
+          ${list.length ? `
+          <div style="overflow-x:auto;">
+            <table class="jr-table">
+              <thead>
+                <tr>
+                  <th>Tanggal</th><th>Jam</th><th>Mapel / Kegiatan</th><th>Materi</th>
+                  <th>Kegiatan Pembelajaran</th><th>Catatan Entri</th><th>Kehadiran</th><th>Catatan &amp; Tindak Lanjut</th>
+                </tr>
+              </thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>` : '<div class="jr-empty">Belum ada jurnal pada bulan ini.</div>'}
+        </div>`;
+    }
+
+</script>
