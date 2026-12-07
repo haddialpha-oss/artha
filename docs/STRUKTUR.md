@@ -15,6 +15,7 @@ jadi fungsi bisa saling memanggil lintas file. Frontend dirakit dari potongan HT
 | `core/KatalogMapel.js` | katalog mapel gabungan (91 nama) + penggabung ke `MasterMapel` |
 | `core/Media.js` | upload/hapus file Drive, cache gambar, pulihkan media |
 | `core/Backup.js` | backup, restore, unduh backup |
+| `modul/PerencanaanCP.js` | Elemen & CP, Analisis CP-TP-ATP (kunci: mapel + fase) |
 | `modul/TahunAjaran.js` | tahun ajaran |
 | `modul/Rombel.js` | rombel |
 | `modul/Murid.js` | murid, mutasi |
@@ -34,6 +35,7 @@ jadi fungsi bisa saling memanggil lintas file. Frontend dirakit dari potongan HT
 ## Frontend (`src/Index.html` + `src/html/`)
 - `Index.html`: kerangka halaman (sidebar, area konten, modal) + daftar `include`.
 - `html/css/style.html`: seluruh CSS.
+- `html/js/elemen-cp.html` + `analisis-cp.html`: Perencanaan Pembelajaran (berbagi `cpState`).
 - `html/js/*.html`: satu file per modul. `00-inti` = modal, state, MENU, router, onboarding.
   Urutan `include` di `Index.html` = urutan eksekusi, jangan diubah sembarangan.
 
@@ -55,3 +57,11 @@ Semua warna utama ada di `:root` pada `src/html/css/style.html`. Ubah di sana un
 | `--slate-btn` / `-hover` | `#4A4F7A` / `#3A3E63` | tombol sekunder |
 
 Warna hijau/merah/kuning yang tersisa sengaja dipertahankan karena bermakna status (hadir, sukses, peringatan, bahaya).
+
+## Pengujian
+```
+npm install
+npm test
+```
+`tests/backend.test.js` menguji logika backend dengan sheet tiruan. `tests/frontend.test.js` menguji tampilan dengan jsdom.
+Jalankan sebelum `clasp push` setiap kali mengubah modul.

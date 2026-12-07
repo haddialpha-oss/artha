@@ -7,7 +7,8 @@ function requiredSheetNames_() {
     SHEET_NAMES.RIWAYAT_MURID, SHEET_NAMES.KURIKULER, SHEET_NAMES.MASTER_MAPEL,
     SHEET_NAMES.PENGORGANISASIAN, SHEET_NAMES.PENJADWALAN, SHEET_NAMES.PRESENSI,
     SHEET_NAMES.KAIH, SHEET_NAMES.JURNAL, SHEET_NAMES.TP_INTRA, SHEET_NAMES.DPL_KOKU,
-    SHEET_NAMES.KOMP_EKSKUL, SHEET_NAMES.RAPOR_MURID
+    SHEET_NAMES.KOMP_EKSKUL, SHEET_NAMES.RAPOR_MURID,
+    SHEET_NAMES.ELEMEN_CP, SHEET_NAMES.ANALISIS_CP
   ];
   Object.keys(PEMBIMBINGAN_SCHEMAS_).forEach(j => names.push(PEMBIMBINGAN_SCHEMAS_[j].sheet));
   return names;
@@ -135,6 +136,8 @@ function ensureSheetsInitialized_() {
   ]);
 
   getOrCreateSheet_(ss, SHEET_NAMES.KURIKULER, KURIKULER_HEADERS_);
+  getOrCreateSheet_(ss, SHEET_NAMES.ELEMEN_CP, ELEMEN_CP_HEADERS_);
+  getOrCreateSheet_(ss, SHEET_NAMES.ANALISIS_CP, ANALISIS_CP_HEADERS_);
 
   const shMapel = getOrCreateSheet_(ss, SHEET_NAMES.MASTER_MAPEL, [
     'ID', 'NamaMapel', 'Kategori', 'Sumber'
@@ -236,4 +239,19 @@ function readSheetObjects_(ss, sheetName, headers) {
       });
       return obj;
     });
+}
+
+/**
+ * Ganti sekumpulan baris pada sheet: baris yang cocok `isTarget(row)` dibuang, `baru` ditambahkan.
+ * Ditulis dalam SATU setValues (bukan hapus-lalu-tulis) agar data tidak hilang bila penulisan gagal.
+ */
+function replaceRowsByKey_(sh, lebar, isTarget, baru) {
+  const last = sh.getLastRow();
+  const lama = last > 1 ? sh.getRange(2, 1, last - 1, lebar).getValues() : [];
+  const sisa = lama.filter(r => !isTarget(r));
+  const semua = sisa.concat(baru);
+  if (semua.length > 0) sh.getRange(2, 1, semua.length, lebar).setValues(semua);
+  if (lama.length > semua.length) {
+    sh.getRange(semua.length + 2, 1, lama.length - semua.length, lebar).clearContent();
+  }
 }

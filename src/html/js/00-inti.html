@@ -92,6 +92,10 @@ function angulaPrompt(msg, title = 'Input', defaultValue = '', placeholder = '')
         { id: 'data-kurikuler', label: 'Data Kurikuler', icon: 'book' },
         { id: 'kelengkapan-kurikuler', label: 'Kelengkapan Kurikuler', icon: 'file' }
       ]},
+      { section: 'PERENCANAAN PEMBELAJARAN', items: [
+        { id: 'elemen-cp', label: 'Data Elemen & CP', icon: 'book' },
+        { id: 'analisis-cp', label: 'Analisis CP-TP-ATP', icon: 'layers' }
+      ]},
       { section: 'ADMINISTRASI KELAS', items: [
         { id: 'pengorganisasian', label: 'Pengorganisasian', icon: 'layers' },
         { id: 'penjadwalan', label: 'Penjadwalan', icon: 'calendar' }
@@ -323,6 +327,10 @@ function angulaPrompt(msg, title = 'Input', defaultValue = '', placeholder = '')
        }
        if (dokState.dirty) {
          dokBolehTinggalkan_().then(ok => { if (ok) selectMenu(id); });
+         return;
+       }
+       if (cpState.dirty) {
+         cpBolehTinggalkan_().then(ok => { if (ok) selectMenu(id); });
          return;
        }
       const targetId = id === 'data-siswa' ? 'data-murid' : id;

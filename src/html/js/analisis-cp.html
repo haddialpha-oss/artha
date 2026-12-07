@@ -1,0 +1,225 @@
+<script>
+    /* ================= PERENCANAAN: ANALISIS CP - TP - ATP ================= */
+    /* Memakai cpState dan helper pemilih mapel dari elemen-cp.html. */
+    function cpTPKosong_() { return { tp: '', lingkupMateri: '', noUrutTP: '', tingkat: '' }; }
+
+    function renderAnalisisCP() {
+      cpState.daftar = null; cpState.dirty = false; cpState.analisis = []; cpState.yatim = [];
+      document.getElementById('main').innerHTML = `
+        <div class="page-header">
+          <div class="page-title">
+            <h1>Analisis CP, TP, dan ATP</h1>
+            <div class="page-subtitle">Uraikan setiap CP menjadi Tujuan Pembelajaran, tentukan lingkup materi, urutan (ATP), dan kelasnya.</div>
+          </div>
+        </div>
+        <div id="cpIsi" class="loading">Memuat daftar mata pelajaran...</div>`;
+      cpMuatDaftar_(() => {
+        const isi = document.getElementById('cpIsi');
+        isi.className = '';
+        isi.innerHTML = cpSelectorHtml_('cpMuatAnalisis_') + '<div id="cpKerja"></div>';
+        if (cpMapelAktif_()) cpMuatAnalisis_(); else cpIsiInfo_();
+      });
+    }
+
+    function cpAnTerima_(data) {
+      cpState.analisis = ((data && data.elemen) || []).map(e => ({
+        noEl: e.noEl, elemen: e.elemen, cp: e.cp,
+        tpList: e.tpList && e.tpList.length ? e.tpList.map(t => Object.assign({}, t)) : [cpTPKosong_()]
+      }));
+      cpState.yatim = ((data && data.yatim) || []).map(e => ({
+        noEl: e.noEl, elemen: e.elemen, cp: e.cp, tpList: e.tpList.map(t => Object.assign({}, t))
+      }));
+      cpState.dirty = false;
+    }
+
+    function cpMuatAnalisis_() {
+      const m = cpMapelAktif_();
+      const box = document.getElementById('cpKerja');
+      cpIsiInfo_();
+      if (!m) { box.innerHTML = ''; return; }
+      box.innerHTML = '<div class="loading">Memuat data analisis...</div>';
+      google.script.run
+        .withSuccessHandler(data => { cpAnTerima_(data); cpGambarAnalisis_(); })
+        .withFailureHandler(err => { box.innerHTML = `<div class="card" style="color:var(--danger);">Gagal memuat: ${esc(err.message)}</div>`; })
+        .getAnalisisCP(m.mapel, m.fase);
+    }
+
+    function cpAnOpsiTingkat_(m, nilai) {
+      const list = cpTingkatList_(m).slice();
+      if (nilai && list.indexOf(nilai) === -1) list.push(nilai); // pertahankan nilai lama yang tak ada di daftar
+      return '<option value="">--</option>' + list.map(t => `<option value="${esc(t)}" ${t === nilai ? 'selected' : ''}>${esc(t)}</option>`).join('');
+    }
+
+    function cpAnBaris_(m, ei, e, yatim) {
+      const n = e.tpList.length;
+      const ket = yatim ? 'y' : 'e';
+      const baris = e.tpList.map((t, ti) => {
+        const awal = ti === 0
+          ? `<td rowspan="${n}" class="cp-static" style="text-align:center; font-weight:700;">${yatim ? '!' : ei + 1}</td>
+             <td rowspan="${n}" class="cp-static"><strong>${esc(e.elemen || '-')}</strong></td>
+             <td rowspan="${n}" class="cp-static">${esc(e.cp || '-')}</td>`
+          : '';
+        return `<tr data-k="${ket}" data-ei="${ei}" data-ti="${ti}">${awal}
+          <td><textarea rows="3" placeholder="Tujuan Pembelajaran..." oninput="cpAnSet('${ket}', ${ei}, ${ti}, 'tp', this.value)">${esc(t.tp)}</textarea></td>
+          <td><textarea rows="3" placeholder="Lingkup materi..." oninput="cpAnSet('${ket}', ${ei}, ${ti}, 'lingkupMateri', this.value)">${esc(t.lingkupMateri)}</textarea></td>
+          <td><input type="number" min="1" step="1" class="form-input cp-urut" value="${esc(t.noUrutTP)}" title="No urut TP (harus unik)" oninput="cpAnSet('${ket}', ${ei}, ${ti}, 'noUrutTP', this.value)"></td>
+          <td><select class="form-input" onchange="cpAnSet('${ket}', ${ei}, ${ti}, 'tingkat', this.value)">${cpAnOpsiTingkat_(m, t.tingkat)}</select></td>
+          <td style="text-align:center;"><button type="button" class="icon-action del" title="Hapus TP ini" onclick="cpAnHapusTP('${ket}', ${ei}, ${ti})">${svg('trash', 13)}</button></td>
+        </tr>`;
+      }).join('');
+      const tambah = `<tr class="cp-add-row"><td colspan="8">
+        <button type="button" class="btn btn-outline btn-sm" onclick="cpAnTambahTP('${ket}', ${ei})">${svg('plus', 13)} Tambah TP${yatim ? '' : ' untuk elemen ini'}</button>
+        ${yatim ? `<span style="margin-left:14px; font-size:12px; color:var(--text-muted);">Pindahkan seluruh TP ke:</span>
+          <select id="cpYatimTujuan${ei}" class="form-input" style="width:auto; max-width:240px; display:inline-block; margin:0 6px;">
+            ${cpState.analisis.map((x, xi) => `<option value="${xi}">${xi + 1}. ${esc((x.elemen || '').slice(0, 40))}</option>`).join('')}
+          </select>
+          <button type="button" class="btn btn-primary btn-sm" onclick="cpAnPindahYatim(${ei})">Pindahkan</button>
+          <button type="button" class="btn btn-danger btn-sm" style="margin-left:8px;" onclick="cpAnBuangYatim(${ei})">Buang elemen ini</button>` : ''}
+      </td></tr>`;
+      return baris + tambah;
+    }
+
+    function cpGambarAnalisis_() {
+      const m = cpMapelAktif_();
+      const box = document.getElementById('cpKerja');
+      if (!m || !box) return;
+      if (cpState.analisis.length === 0) {
+        box.innerHTML = `<div class="card" style="text-align:center; padding:40px; color:var(--text-muted);">
+          Belum ada Elemen &amp; CP untuk <strong>${esc(m.mapel)}</strong> (${esc(m.fase)}).
+          <div style="margin-top:14px;"><button type="button" class="btn btn-primary" onclick="selectMenu('elemen-cp')">Isi Elemen &amp; CP</button></div>
+        </div>`;
+        return;
+      }
+      const semua = cpState.analisis.concat(cpState.yatim);
+      const totalTP = semua.reduce((a, e) => a + e.tpList.filter(t => (t.tp || '').trim()).length, 0);
+      const urutTerisi = semua.reduce((a, e) => a + e.tpList.filter(t => (t.tp || '').trim() && String(t.noUrutTP || '').trim()).length, 0);
+      const yatimHtml = cpState.yatim.length === 0 ? '' : `
+        <div class="card" style="margin-top:16px; border-color:var(--peach-text);">
+          <div class="widget-header" style="margin-bottom:6px;">${svg('info', 16)} TP dari elemen yang sudah tidak ada</div>
+          <div class="widget-sub" style="margin-bottom:12px;">Elemen di bawah ini pernah punya TP, tetapi namanya sudah tidak ada di Data Elemen &amp; CP (dihapus atau diganti nama). Datanya tetap disimpan agar tidak hilang. Pindahkan TP ke elemen yang tepat, atau buang bila memang tidak diperlukan.</div>
+          <div class="table-responsive"><table class="cp-an-table"><tbody>
+            ${cpState.yatim.map((e, i) => cpAnBaris_(m, i, e, true)).join('')}
+          </tbody></table></div>
+        </div>`;
+      box.innerHTML = `
+        <div class="card">
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+            <span class="status-chip chip-peach">${cpState.analisis.length} elemen</span>
+            <span class="status-chip chip-peach">${totalTP} TP</span>
+            <span class="status-chip ${totalTP > 0 && urutTerisi === totalTP ? 'chip-green' : 'chip-peach'}">Urutan ATP ${urutTerisi}/${totalTP}</span>
+          </div>
+          <div class="widget-sub" style="margin-bottom:12px;">Kolom Elemen dan CP otomatis dari halaman <strong>Data Elemen &amp; CP</strong>. Ubah di sana bila perlu. No urut TP harus unik dan menentukan urutan ATP.</div>
+          <div class="table-responsive">
+            <table class="cp-an-table">
+              <thead><tr>
+                <th style="width:44px;">NO</th><th style="width:150px;">ELEMEN</th><th style="width:230px;">CAPAIAN PEMBELAJARAN</th>
+                <th style="min-width:240px;">TUJUAN PEMBELAJARAN</th><th style="min-width:200px;">LINGKUP MATERI</th>
+                <th style="width:84px;">NO URUT</th><th style="width:96px;">KELAS</th><th style="width:56px;">AKSI</th>
+              </tr></thead>
+              <tbody>${cpState.analisis.map((e, i) => cpAnBaris_(m, i, e, false)).join('')}</tbody>
+            </table>
+          </div>
+          <div class="cp-actions">
+            <span></span>
+            <button type="button" class="btn btn-primary" id="cpBtnSimpan" onclick="cpAnSimpan()">Simpan Data</button>
+          </div>
+        </div>${yatimHtml}`;
+      cpAnCekUrut_();
+    }
+
+    function cpAnGrup_(ket) { return ket === 'y' ? cpState.yatim : cpState.analisis; }
+
+    function cpAnSet(ket, ei, ti, field, val) {
+      const g = cpAnGrup_(ket)[ei];
+      if (!g || !g.tpList[ti]) return;
+      g.tpList[ti][field] = val;
+      cpState.dirty = true;
+      if (field === 'noUrutTP') cpAnCekUrut_();
+    }
+
+    /** Tandai nomor urut yang bukan bilangan bulat positif atau dipakai ganda. */
+    function cpAnCekUrut_() {
+      const inputs = Array.from(document.querySelectorAll('#cpKerja input.cp-urut'));
+      const hitung = {};
+      inputs.forEach(inp => { const v = inp.value.trim(); if (v !== '') hitung[v] = (hitung[v] || 0) + 1; });
+      inputs.forEach(inp => {
+        const v = inp.value.trim();
+        let salah = '';
+        if (v !== '') {
+          const n = Number(v);
+          if (!Number.isInteger(n) || n <= 0) salah = 'Harus angka bulat positif (1, 2, 3, ...).';
+          else if (hitung[v] > 1) salah = 'Nomor urut ini dipakai lebih dari sekali.';
+        }
+        inp.classList.toggle('is-invalid', !!salah);
+        inp.title = salah || 'No urut TP (harus unik)';
+      });
+    }
+
+    function cpAnTambahTP(ket, ei) {
+      const g = cpAnGrup_(ket)[ei];
+      if (!g) return;
+      g.tpList.push(cpTPKosong_());
+      cpState.dirty = true;
+      cpGambarAnalisis_();
+    }
+
+    async function cpAnHapusTP(ket, ei, ti) {
+      const g = cpAnGrup_(ket)[ei];
+      if (!g) return;
+      if (g.tpList.length <= 1 && ket !== 'y') {
+        g.tpList[0] = cpTPKosong_();   // minimal satu baris per elemen: cukup dikosongkan
+        cpState.dirty = true;
+        cpGambarAnalisis_();
+        return;
+      }
+      if (!(await angulaConfirm('Hapus TP ini? Perubahan baru tersimpan setelah klik Simpan Data.', 'Hapus TP'))) return;
+      g.tpList.splice(ti, 1);
+      if (ket === 'y' && g.tpList.length === 0) cpState.yatim.splice(ei, 1);
+      cpState.dirty = true;
+      cpGambarAnalisis_();
+    }
+
+    function cpAnPindahYatim(i) {
+      const g = cpState.yatim[i];
+      const sel = document.getElementById('cpYatimTujuan' + i);
+      const tujuan = sel ? cpState.analisis[Number(sel.value)] : null;
+      if (!g || !tujuan) return;
+      const hanyaKosong = tujuan.tpList.length === 1 && !(tujuan.tpList[0].tp || '').trim() && !(tujuan.tpList[0].lingkupMateri || '').trim();
+      tujuan.tpList = (hanyaKosong ? [] : tujuan.tpList).concat(g.tpList);
+      cpState.yatim.splice(i, 1);
+      cpState.dirty = true;
+      cpGambarAnalisis_();
+      toast('TP dipindahkan. Klik Simpan Data untuk menyimpan.');
+    }
+
+    async function cpAnBuangYatim(i) {
+      const g = cpState.yatim[i];
+      if (!g) return;
+      if (!(await angulaConfirm('Buang elemen "' + g.elemen + '" beserta semua TP-nya? Baru berlaku setelah klik Simpan Data.', 'Buang Elemen'))) return;
+      cpState.yatim.splice(i, 1);
+      cpState.dirty = true;
+      cpGambarAnalisis_();
+    }
+
+    function cpAnSimpan() {
+      const m = cpMapelAktif_();
+      if (!m) return;
+      if (document.querySelector('#cpKerja input.cp-urut.is-invalid')) {
+        angulaAlert('Periksa kolom No Urut yang berwarna merah. Nomor harus bilangan bulat positif dan tidak boleh sama.', 'warning', 'No Urut belum benar');
+        return;
+      }
+      const btn = document.getElementById('cpBtnSimpan');
+      btn.disabled = true; btn.textContent = 'Menyimpan...';
+      google.script.run
+        .withSuccessHandler(res => {
+          cpAnTerima_(res && res.data);
+          toast('Analisis tersimpan (' + ((res && res.count) || 0) + ' TP).');
+          cpGambarAnalisis_();
+        })
+        .withFailureHandler(err => {
+          btn.disabled = false; btn.textContent = 'Simpan Data';
+          angulaAlert(err.message, 'danger', 'Gagal menyimpan');
+        })
+        .saveAnalisisCP(m.mapel, m.fase, cpState.analisis.concat(cpState.yatim));
+    }
+</script>

@@ -1,0 +1,276 @@
+<script>
+    /* ================= PERENCANAAN: DATA ELEMEN & CP ================= */
+    /* Status bersama untuk halaman Elemen & CP dan Analisis CP-TP-ATP. */
+    const cpState = { daftar: null, kunci: '', elemen: [], analisis: [], yatim: [], dirty: false };
+
+    function cpBolehTinggalkan_() {
+      if (!cpState.dirty) return Promise.resolve(true);
+      return angulaConfirm('Ada perubahan yang belum disimpan. Tinggalkan halaman ini?', 'Perubahan belum disimpan')
+        .then(ok => { if (ok) cpState.dirty = false; return ok; });
+    }
+
+    function cpKunci_(m) { return m.mapel + '|' + m.fase; }
+
+    /** 'Fase C' -> 'C' (versi browser; faseHuruf_ hanya ada di server). */
+    function cpFaseHuruf_(f) {
+      const m = String(f || '').match(/^Fase\s+([A-F])$/i);
+      return m ? m[1].toUpperCase() : String(f || '');
+    }
+
+    function cpMapelAktif_() {
+      return (cpState.daftar || []).find(m => cpKunci_(m) === cpState.kunci) || null;
+    }
+
+    function cpTingkatList_(m) {
+      if (m && m.tingkat && m.tingkat.length) return m.tingkat;
+      return (m && TINGKAT_BY_FASE[m.fase]) || [];
+    }
+
+    function cpMuatDaftar_(sesudah) {
+      google.script.run
+        .withSuccessHandler(list => { cpState.daftar = list || []; sesudah(); })
+        .withFailureHandler(err => {
+          document.getElementById('cpIsi').innerHTML = `<div class="card" style="color:var(--danger);">Gagal memuat daftar mata pelajaran: ${esc(err.message)}</div>`;
+        })
+        .getDaftarMapelPerencanaan();
+    }
+
+    function cpSelectorHtml_(muatFn) {
+      const d = cpState.daftar || [];
+      if (d.length === 0) {
+        return `<div class="card" style="text-align:center; padding:40px; color:var(--text-muted);">
+          Belum ada mata pelajaran Intrakurikuler. Tambahkan dulu di <strong>Data Kurikuler</strong>, lalu kembali ke sini.
+          <div style="margin-top:14px;"><button type="button" class="btn btn-primary" onclick="selectMenu('data-kurikuler')">Buka Data Kurikuler</button></div>
+        </div>`;
+      }
+      const opts = d.map(m => `<option value="${esc(cpKunci_(m))}" ${cpKunci_(m) === cpState.kunci ? 'selected' : ''}>${esc(m.mapel)} &mdash; ${esc(m.fase)}</option>`).join('');
+      return `<div class="card cp-selector">
+        <label class="cp-label" for="cpPilih">Mata Pelajaran</label>
+        <select id="cpPilih" class="form-input" onchange="cpGantiPilihan_(${muatFn})">
+          <option value="">&mdash; Pilih mata pelajaran &mdash;</option>${opts}
+        </select>
+        <span id="cpInfo" class="cp-info"></span>
+      </div>`;
+    }
+
+    async function cpGantiPilihan_(muatFn) {
+      const el = document.getElementById('cpPilih');
+      if (cpState.dirty && !(await cpBolehTinggalkan_())) { el.value = cpState.kunci; return; }
+      cpState.kunci = el.value;
+      muatFn();
+    }
+
+    function cpIsiInfo_() {
+      const m = cpMapelAktif_();
+      const el = document.getElementById('cpInfo');
+      if (el) el.textContent = m ? (m.fase + ' \u2022 Kelas ' + (cpTingkatList_(m).join(', ') || '-')) : '';
+    }
+
+    function renderElemenCP() {
+      cpState.daftar = null; cpState.dirty = false; cpState.elemen = [];
+      document.getElementById('main').innerHTML = `
+        <div class="page-header">
+          <div class="page-title">
+            <h1>Data Elemen &amp; Capaian Pembelajaran</h1>
+            <div class="page-subtitle">Pilih mata pelajaran, lalu lengkapi elemen dan CP-nya (maksimal 10 elemen).</div>
+          </div>
+        </div>
+        <div id="cpIsi" class="loading">Memuat daftar mata pelajaran...</div>`;
+      cpMuatDaftar_(() => {
+        const isi = document.getElementById('cpIsi');
+        isi.className = '';
+        isi.innerHTML = cpSelectorHtml_('cpMuatElemen_') + '<div id="cpKerja"></div>';
+        if (cpMapelAktif_()) cpMuatElemen_(); else cpIsiInfo_();
+      });
+    }
+
+    function cpMuatElemen_() {
+      const m = cpMapelAktif_();
+      const box = document.getElementById('cpKerja');
+      cpIsiInfo_();
+      if (!m) { box.innerHTML = ''; return; }
+      box.innerHTML = '<div class="loading">Memuat elemen &amp; CP...</div>';
+      google.script.run
+        .withSuccessHandler(list => {
+          cpState.elemen = (list || []).map(e => ({ elemen: e.elemen, cp: e.cp }));
+          cpState.dirty = false;
+          cpGambarElemen_();
+        })
+        .withFailureHandler(err => { box.innerHTML = `<div class="card" style="color:var(--danger);">Gagal memuat: ${esc(err.message)}</div>`; })
+        .getElemenCP(m.mapel, m.fase);
+    }
+
+    function cpGambarElemen_() {
+      const m = cpMapelAktif_();
+      const box = document.getElementById('cpKerja');
+      if (!m || !box) return;
+      const list = cpState.elemen;
+      const baris = list.length === 0
+        ? `<tr><td colspan="4" style="text-align:center; padding:28px; color:var(--text-muted);">Belum ada elemen. Klik <strong>+ Tambah Elemen</strong>.</td></tr>`
+        : list.map((e, i) => `
+          <tr>
+            <td style="font-weight:700; color:var(--text-muted); text-align:center;">${i + 1}</td>
+            <td><textarea class="cp-el-input" rows="3" placeholder="Contoh: Menyimak &ndash; Berbicara" oninput="cpElSet(${i}, 'elemen', this.value)">${esc(e.elemen)}</textarea></td>
+            <td><textarea class="cp-cp-input" rows="5" placeholder="Capaian Pembelajaran..." oninput="cpElSet(${i}, 'cp', this.value)">${esc(e.cp)}</textarea></td>
+            <td style="text-align:center;"><button type="button" class="icon-action del" title="Hapus elemen" onclick="cpElHapus(${i})">${svg('trash', 13)}</button></td>
+          </tr>`).join('');
+      box.innerHTML = `
+        <div class="card">
+          <div class="table-responsive">
+            <table class="cp-table">
+              <thead><tr><th style="width:56px; text-align:center;">NO</th><th style="width:30%;">ELEMEN</th><th>CAPAIAN PEMBELAJARAN</th><th style="width:64px; text-align:center;">AKSI</th></tr></thead>
+              <tbody>${baris}</tbody>
+            </table>
+          </div>
+          <div class="cp-actions">
+            <button type="button" class="btn btn-outline" onclick="cpElTambah()" ${list.length >= 10 ? 'disabled' : ''}>${svg('plus', 14)} Tambah Elemen</button>
+            <button type="button" class="btn btn-primary" id="cpBtnSimpan" onclick="cpElSimpan()">Simpan Data</button>
+          </div>
+        </div>
+        <div class="card" style="margin-top:16px;">
+          <div class="widget-header" style="margin-bottom:6px;">${svg('code', 16)} Prompt untuk AI (ChatGPT / Gemini)</div>
+          <div class="widget-sub" style="margin-bottom:12px;">Salin prompt ini untuk meminta AI menyusun TP, lingkup materi, ATP, dan indikator dari elemen &amp; CP di atas.</div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="cpGenerasiPrompt()">Buat Ulang Prompt</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="cpSalinPrompt()">Salin Prompt</button>
+          </div>
+          <div id="cpPromptBox" class="cp-prompt">Isi data Elemen dan CP, lalu klik &quot;Buat Ulang Prompt&quot;.</div>
+        </div>`;
+      cpGenerasiPrompt();
+    }
+
+    function cpElSet(i, field, val) {
+      if (!cpState.elemen[i]) return;
+      cpState.elemen[i][field] = val;
+      cpState.dirty = true;
+    }
+
+    function cpElTambah() {
+      if (cpState.elemen.length >= 10) { toast('Maksimal 10 elemen.'); return; }
+      cpState.elemen.push({ elemen: '', cp: '' });
+      cpState.dirty = true;
+      cpGambarElemen_();
+    }
+
+    async function cpElHapus(i) {
+      const e = cpState.elemen[i];
+      if (!e) return;
+      const ok = await angulaConfirm('Hapus elemen' + (e.elemen ? ' "' + e.elemen + '"' : ' ini') + '? Perubahan baru tersimpan setelah klik Simpan Data.', 'Hapus Elemen');
+      if (!ok) return;
+      cpState.elemen.splice(i, 1);
+      cpState.dirty = true;
+      cpGambarElemen_();
+    }
+
+    function cpElSimpan() {
+      const m = cpMapelAktif_();
+      if (!m) return;
+      const btn = document.getElementById('cpBtnSimpan');
+      btn.disabled = true; btn.textContent = 'Menyimpan...';
+      google.script.run
+        .withSuccessHandler(res => {
+          cpState.elemen = ((res && res.items) || []).map(e => ({ elemen: e.elemen, cp: e.cp }));
+          cpState.dirty = false;
+          toast('Elemen & CP tersimpan.');
+          cpGambarElemen_();
+        })
+        .withFailureHandler(err => {
+          btn.disabled = false; btn.textContent = 'Simpan Data';
+          angulaAlert(err.message, 'danger', 'Gagal menyimpan');
+        })
+        .saveElemenCP(m.mapel, m.fase, cpState.elemen);
+    }
+
+    /* ---- Prompt AI (teks dipindahkan utuh dari ARUNDA) ---- */
+    function cpBuatTeksCP_(list) {
+      const isi = list.filter(e => String(e.elemen || '').trim() || String(e.cp || '').trim());
+      if (isi.length === 0) return '';
+      let t = '\n';
+      isi.forEach((e, i) => {
+        t += (i + 1) + '. Elemen ' + (i + 1) + ': ' + (e.elemen || 'Elemen ' + (i + 1)) + ' , dengan CP: ' + (e.cp || 'CP ' + (i + 1)) + ' \n';
+      });
+      return t + '\n';
+    }
+
+    function cpBuatPrompt_(mapel, faseHuruf, tingkat, ns, js, cpText) {
+  var p = '"Kamu adalah seorang guru profesional dan ahli dalam mata pelajaran ' + mapel + ' - FASE ' + faseHuruf + ' Tingkat: ' + tingkat + '\n';
+  p += 'di ' + js + ' (' + ns + '), berdasarkan informasi elemen dan Capaian Pembelajaran (CP) berikut: \n\n';
+  p += cpText;
+  p += 'Tugas kamu adalah:\n';
+  p += '1. Buatkan tujuan pembelajaran (TP) untuk masing-masing CP dengan cara menganalisis jumlah Konten atau materi pada CP tersebut dan jumlah kompetensi (ditandai dengan kata kerja operasional) pada CP tersebut, usahakan minimal TP dalam 1 CP adalah 3 dan maksimal TP dalam 1 CP adalah 20 TP\n';
+  p += '2. Tujuan Pembelajaran dibuat langsung dimulai dengan kata kerja operasional yang ada pada CP tanpa menggunakan kata \'siswa mampu ...\' (Pisahkan TP jika ada kata \'dan\')\n';
+  p += '>>Contoh: \nKalimat CP: Melakukan proses penyelidikan statistika untuk mengidentifikasi dan menjelaskan asosiasi antara dua variabel kategorikal (kualitatif) dan antara dua variabel numerikal (kuantitatif)\nTP1: Melakukan proses penyelidikan statistika untuk mengidentifikasi asosiasi antara dua variabel kategorikal (kualitatif)\nTP2: Melakukan proses penyelidikan statistika untuk menjelaskan asosiasi antara dua variabel kategorikal (kualitatif)\nTP3: Melakukan proses penyelidikan statistika untuk mengidentifikasi asosiasi antara dua variabel numerikal (kuantitatif)\nTP4: Melakukan proses penyelidikan statistika untuk menjelaskan asosiasi antara dua variabel numerikal (kuantitatif)<<\n';
+  p += '3. Buat Lingkup materi dimana setiap Tujuan Pembelajaran memiliki 1 lingkup materi\n';
+  p += '4. Buat materi pelajaran yang sesuai dengan tujuan pembelajaran tersebut\n';
+  p += '5. Buat Alur Tujuan Pembelajaran (ATP): Alur tujuan pembelajaran merupakan tujuan pembelajaran yang diurutkan, bukan turunan atau rincian dari tujuan pembelajaran. Buat dalam bentuk nomor urut dengan ketentuan: Pengurutan dari yang Konkret ke yang Abstrak/Pengurutan Deduktif/Pengurutan dari Mudah ke yang lebih Sulit/Pengurutan Hierarki/Pengurutan Prosedural/Scaffolding\n';
+  p += '6. Buat dalam bentuk table dengan format (Tabel 1)\n\n';
+  p += 'No; Elemen (HARUS berurut); CP; Tujuan Pembelajaran (Tanpa Penomoran) ; Lingkup materi (Konten); No pengurutan ATP [berdasarkan tugas 5] (Nomor Saja: bisa acak sesuai hasil pengurutan setelah diurutkan dari yang Konkret ke yang Abstrak/Pengurutan Deduktif/Pengurutan dari Mudah ke yang lebih Sulit/Pengurutan Hierarki/Pengurutan Prosedural/Scaffolding); Tingkat/Kelas (1 tp per Tingkat/Kelas sesuai dengan urutan ATP, buat tingkat saja tanpa ada kata \'Kelas\')               \n\n';
+  p += '7. Buat Alur Tujuan Pembelajaran (ATP) tampilkan dengan penomoran TP (NoElemen.NoTP)\n';
+  p += '8. Buat Tabel ATP dengan Format (Tabel 2)\n\n';
+  p += 'No; ATP (Lengkap dengan Nomor dan TP); Tingkat/Kelas (1 tp per Tingkat/Kelas dan TIDAK ADA PENGULANGAN TP); Semester (pelaksanaan TP: GANJIL atau GENAP menggunakan huruf kapital); Jumlah Minggu [Angka saja] Pelaksanaan TP (dengan ketentuan harus sebagai berikut:\n\n';
+  p += 'Untuk Sekolah Reguler:\n';
+  p += 'Kelas I memiliki total 36 minggu efektif, terdiri atas 20 minggu pada semester ganjil dan 16 minggu pada semester genap.\n';
+  p += 'Kelas II memiliki total 36 minggu efektif, terdiri atas 20 minggu pada semester ganjil dan 16 minggu pada semester genap.\n';
+  p += 'Kelas III memiliki total 36 minggu efektif, terdiri atas 20 minggu pada semester ganjil dan 16 minggu pada semester genap.\n';
+  p += 'Kelas IV memiliki total 36 minggu efektif, terdiri atas 20 minggu pada semester ganjil dan 16 minggu pada semester genap.\n';
+  p += 'Kelas V memiliki total 36 minggu efektif, terdiri atas 20 minggu pada semester ganjil dan 16 minggu pada semester genap.\n';
+  p += 'Kelas VI memiliki total 32 minggu efektif, terdiri atas 20 minggu pada semester ganjil dan 12 minggu pada semester genap.\n';
+  p += 'Kelas VII memiliki total 36 minggu efektif, terdiri atas 20 minggu pada semester ganjil dan 16 minggu pada semester genap.\n';
+  p += 'Kelas VIII memiliki total 36 minggu efektif, terdiri atas 20 minggu pada semester ganjil dan 16 minggu pada semester genap.\n';
+  p += 'Kelas IX memiliki total 32 minggu efektif, terdiri atas 20 minggu pada semester ganjil dan 12 minggu pada semester genap.\n';
+  p += 'Kelas X memiliki total 36 minggu efektif, terdiri atas 20 minggu pada semester ganjil dan 16 minggu pada semester genap.\n';
+  p += 'Kelas XI memiliki total 36 minggu efektif, terdiri atas 20 minggu pada semester ganjil dan 16 minggu pada semester genap.\n';
+  p += 'Kelas XII memiliki total 32 minggu efektif, terdiri atas 20 minggu pada semester ganjil dan 12 minggu pada semester genap.\n';
+  p += 'Sehingga Jumlah Minggu Efektif Berdasarkan Fase adalah sebagai berikut:\n';
+  p += 'Fase A (Kelas I–II) memiliki total 72 minggu efektif.\nFase B (Kelas III–IV) memiliki total 72 minggu efektif.\nFase C (Kelas V–VI) memiliki total 68 minggu efektif.\nFase D (Kelas VII–VIII–IX) memiliki total 104 minggu efektif.\nFase E (Kelas X) memiliki total 36 minggu efektif.\nFase F (Kelas XI–XII) memiliki total 68 minggu efektif.\n\n';
+  p += 'Untuk Sekolah Luar Biasa:\n';
+  p += 'Kelas I memiliki total 36 minggu efektif, terdiri atas 20 minggu pada semester ganjil dan 16 minggu pada semester genap.\nKelas II memiliki total 36 minggu efektif, terdiri atas 20 minggu pada semester ganjil dan 16 minggu pada semester genap.\nKelas III memiliki total 36 minggu efektif, terdiri atas 20 minggu pada semester ganjil dan 16 minggu pada semester genap.\nKelas IV memiliki total 36 minggu efektif, terdiri atas 20 minggu pada semester ganjil dan 16 minggu pada semester genap.\nKelas V memiliki total 36 minggu efektif, terdiri atas 20 minggu pada semester ganjil dan 16 minggu pada semester genap.\nKelas VI memiliki total 32 minggu efektif, terdiri atas 20 minggu pada semester ganjil dan 12 minggu pada semester genap.\n';
+  p += 'Kelas VII memiliki total 36 minggu efektif, terdiri atas 20 minggu pada semester ganjil dan 16 minggu pada semester genap, pembelajaran tidak penuh 36 (tiga puluh enam) minggu untuk memenuhi alokasi Kokurikuler, Intrakurikuler dialokasikan 27 (dua puluh tujuh) minggu (15 minggu semester ganjil dan 12 minggu semester genap) untuk Pendidikan Agama dan Budi Pekerti, Pendidikan Pancasila, Bahasa Indonesia, Matematika, Ilmu Pengetahuan Alam, Ilmu Pengetahuan Sosial, Bahasa Inggris, Pendidikan Jasmani, Olahraga, dan Kesehatan (PJOK), dan Seni dan Budaya\n';
+  p += 'Kelas VIII memiliki total 36 minggu efektif, terdiri atas 20 minggu pada semester ganjil dan 16 minggu pada semester genap, pembelajaran tidak penuh 36 (tiga puluh enam) minggu untuk memenuhi alokasi Kokurikuler, Intrakurikuler dialokasikan 27 (dua puluh tujuh) minggu (15 minggu semester ganjil dan 12 minggu semester genap) untuk Pendidikan Agama dan Budi Pekerti, Pendidikan Pancasila, Bahasa Indonesia, Matematika, Ilmu Pengetahuan Alam, Ilmu Pengetahuan Sosial, Bahasa Inggris, Pendidikan Jasmani, Olahraga, dan Kesehatan (PJOK), dan Seni dan Budaya\n';
+  p += 'Kelas IX memiliki total 32 minggu efektif, terdiri atas 20 minggu pada semester ganjil dan 12 minggu pada semester genap, pembelajaran tidak penuh 32 (tiga puluh dua) minggu untuk memenuhi alokasi Kokurikuler, Intrakurikuler dialokasikan 24 (dua puluh empat) minggu (15 minggu semester ganjil dan 9 minggu semester genap) untuk Pendidikan Agama dan Budi Pekerti, Pendidikan Pancasila, Bahasa Indonesia, Matematika, Ilmu Pengetahuan Alam, Ilmu Pengetahuan Sosial, Bahasa Inggris, Pendidikan Jasmani, Olahraga, dan Kesehatan (PJOK), dan Seni dan Budaya\n';
+  p += 'Kelas X memiliki total 36 minggu efektif, terdiri atas 20 minggu pada semester ganjil dan 16 minggu pada semester genap, pembelajaran tidak penuh 36 (tiga puluh enam) minggu untuk memenuhi alokasi Kokurikuler, Intrakurikuler dialokasikan 27 (dua puluh tujuh) minggu (15 minggu semester ganjil dan 12 minggu semester genap) untuk Pendidikan Agama dan Budi Pekerti, Pendidikan Pancasila, Bahasa Indonesia, Matematika, Ilmu Pengetahuan Alam, Ilmu Pengetahuan Sosial, Bahasa Inggris, Pendidikan Jasmani, Olahraga, dan Kesehatan (PJOK), dan Seni dan Budaya\n';
+  p += 'Kelas XI memiliki total 36 minggu efektif, terdiri atas 20 minggu pada semester ganjil dan 16 minggu pada semester genap, pembelajaran tidak penuh 36 (tiga puluh enam) minggu untuk memenuhi alokasi Kokurikuler, Intrakurikuler dialokasikan 27 (dua puluh tujuh) minggu (15 minggu semester ganjil dan 12 minggu semester genap) untuk Pendidikan Agama dan Budi Pekerti, Pendidikan Pancasila, Bahasa Indonesia, Matematika, Ilmu Pengetahuan Alam, Ilmu Pengetahuan Sosial, Bahasa Inggris, Pendidikan Jasmani, Olahraga, dan Kesehatan (PJOK), dan Seni dan Budaya\n';
+  p += 'Kelas XII memiliki total 32 minggu efektif, terdiri atas 20 minggu pada semester ganjil dan 12 minggu pada semester genap, pembelajaran tidak penuh 32 (tiga puluh dua) minggu untuk memenuhi alokasi Kokurikuler, Intrakurikuler dialokasikan 24 (dua puluh empat) minggu (15 minggu semester ganjil dan 9 minggu semester genap) untuk Pendidikan Agama dan Budi Pekerti, Pendidikan Pancasila, Bahasa Indonesia, Matematika, Ilmu Pengetahuan Alam, Ilmu Pengetahuan Sosial, Bahasa Inggris, Pendidikan Jasmani, Olahraga, dan Kesehatan (PJOK), dan Seni dan Budaya\n';
+  p += 'Sehingga Jumlah Minggu Efektif Berdasarkan Fase adalah sebagai berikut:\n';
+  p += 'Fase A (Kelas I–II) memiliki total 72 minggu efektif.\nFase B (Kelas III–IV) memiliki total 72 minggu efektif.\nFase C (Kelas V–VI) memiliki total 68 minggu efektif.\nFase D (Kelas VII–VIII–IX) memiliki total 104 minggu efektif.\nFase E (Kelas X) memiliki total 36 minggu efektif.\nFase F (Kelas XI–XII) memiliki total 68 minggu efektif.\n\n';
+  p += 'Catatan: Tidak ada Alokasi minggu efektif untuk kegiatan lainya dan jangan sampai ada sisa minggu, dan TIDAK ADA PENGULANGAN TP\n\n';
+  p += 'Selaraskan Tingkat/Kelas antara Tabel 1 dan Tabel 2, pastikan bahwa penentuan Tingkat/Kelas untuk setiap Tujuan Pembelajaran (TP) konsisten di kedua tabel.)\n\n';
+  p += '9. Buatkan Indikator tujuan pembelajaran (Tabel 3) pastikan Tabel 3 ini selaras dengan Tabel 1 dan Tabel 2\n';
+  p += 'No; Elemen; CP; TP (Selaraskan dengan table 1); Indikator TP [Tanpa Nomor] (6 per Indikator [6 X Jumlah TP pada Tabel 1] menggunakan KKO dari Taksoomi SOLO berurut mulai dari level Prestructural ke Extended Abstract); Tingkatan Taksonomi Solo (per indikator)\n\n';
+  p += 'KKO Lima tingkatan Taksonomi SOLO:\n';
+  p += 'Berikut adalah tingkatan kata kerja dalam Taksonomi SOLO:\n';
+  p += '1. Prestructural: Peserta didik belum memahami konsep sama sekali atau hanya memberikan respons yang tidak relevan.\n';
+  p += '2. Unistructural: Peserta didik mampu mengenali atau melakukan satu aspek sederhana dari konsep, seperti menghafal, mengidentifikasi, mengenali, menghitung, mendefinisikan, menggambar, menemukan, memberi label, mencocokkan, menyebutkan, mengutip, mengingat, membacakan, mengurutkan, memberi tahu, menulis, atau meniru.\n';
+  p += '3. Multistructural: Peserta didik dapat menyebutkan atau melakukan beberapa aspek terpisah dari konsep tanpa menghubungkannya, misalnya mengklassifikasikan, menjelaskan, mendaftar, melaporkan, mendiskusikan, mengilustrasikan, memilih, menceritakan, menghitung, mengurutkan, membuat garis besar, atau memisahkan.\n';
+  p += '4. Relasional: Peserta didik mampu menghubungkan berbagai aspek menjadi satu kesatuan yang bermakna, seperti menerapkan, memadukan, menganalisis, menjelaskan sebab-akibat, memprediksi, menyimpulkan, meringkas, meninjau, mendebat, mentransfer, membuat rencana, mencirikan, membandingkan, mengontraskan, membedakan, mengatur, memperdebatkan, membuat kasus, menyusun, meninjau dan menulis ulang, memeriksa, menerjemahkan, memparafrasekan, atau memecahkan masalah.\n';
+  p += '5. Extended Abstract: Peserta didik dapat mengembangkan pemikiran ke tingkat abstrak dan orisinal, seperti berteori, berhipotesis, menggeneralisasi, merefleksikan, menghasilkan ide baru, menciptakan, menyusun, menemukan, mengawali, membuktikan dengan prinsip dasar, membuat kasus orisinal, atau memecahkan masalah dengan prinsip dasar.\n';
+      return p;
+    }
+
+    function cpGenerasiPrompt() {
+      const box = document.getElementById('cpPromptBox');
+      const m = cpMapelAktif_();
+      if (!box || !m) return;
+      const cpText = cpBuatTeksCP_(cpState.elemen);
+      if (!cpText) { box.textContent = 'Isi data Elemen dan CP.'; return; }
+      const s = (state.dashboard && state.dashboard.settings) || {};
+      box.textContent = cpBuatPrompt_(m.mapel, cpFaseHuruf_(m.fase), cpTingkatList_(m).join(', '),
+        s.NamaSekolah || 'Nama Sekolah', s.JenisSekolah || 'Jenis Sekolah', cpText);
+    }
+
+    function cpSalinPrompt() {
+      const box = document.getElementById('cpPromptBox');
+      const text = box ? box.textContent : '';
+      if (!text || text.indexOf('Isi data Elemen') === 0) { toast('Belum ada prompt untuk disalin.'); return; }
+      const cadangan = () => {
+        const ta = document.createElement('textarea');
+        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); toast('Prompt disalin.'); } catch (e) { toast('Gagal menyalin, salin manual.'); }
+        document.body.removeChild(ta);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => toast('Prompt disalin.')).catch(cadangan);
+      } else cadangan();
+    }
+</script>

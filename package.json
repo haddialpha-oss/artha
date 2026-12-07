@@ -1,0 +1,10 @@
+{
+  "name": "artha",
+  "private": true,
+  "scripts": {
+    "test": "node tests/backend.test.js && node tests/frontend.test.js"
+  },
+  "devDependencies": {
+    "jsdom": "^31.0.1"
+  }
+}

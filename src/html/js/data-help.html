@@ -14,6 +14,8 @@
     /** Dipanggil dari selectMenu() dan loadDashboard(). Mengembalikan true bila id ditangani. */
     function renderMenuBaru_(id) {
       const peta = {
+        'elemen-cp': renderElemenCP,
+        'analisis-cp': renderAnalisisCP,
         'backup-data': renderBackupData,
         'restore-data': renderRestoreData,
         'tentang-aplikasi': renderTentangAplikasi,
