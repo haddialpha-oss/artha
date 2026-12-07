@@ -141,8 +141,8 @@
         <div class="dsh-cal-head">${['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map(h => `<span>${h}</span>`).join('')}</div>
         <div class="dsh-cal-grid">${sel}</div>
         <div class="dsh-cal-leg">
-          <span><i style="background:var(--green-frame)"></i>Lengkap ${ok}</span><span><i style="background:#f3c66b"></i>Sebagian ${sebagian}</span>
-          <span><i style="background:var(--danger)"></i>Terlewat ${bolong}</span><span><i style="background:#cbd5d1"></i>Libur</span>
+          <span><i style="background:var(--brand-frame)"></i>Lengkap ${ok}</span><span><i style="background:#f3c66b"></i>Sebagian ${sebagian}</span>
+          <span><i style="background:var(--danger)"></i>Terlewat ${bolong}</span><span><i style="background:#cac9d7"></i>Libur</span>
         </div>
         <div class="dsh-meta" style="margin-top:8px;">${esc(info)}</div>
       </div>`;
@@ -771,8 +771,8 @@
       const tot = ag.total || 0;
       const seg = (n, w) => (tot ? `<div style="width:${n / tot * 100}%;background:${w}"></div>` : '');
       const kompHtml = tot
-        ? `<div class="dsh-stack">${seg(ag.H, '#519362')}${seg(ag.S, '#e0a030')}${seg(ag.I, '#6aa6d6')}${seg(ag.A, '#e05252')}</div>
-           <div class="dsh-leg"><span><i style="background:#519362"></i>Hadir ${ag.H}</span><span><i style="background:#e0a030"></i>Sakit ${ag.S}</span><span><i style="background:#6aa6d6"></i>Izin ${ag.I}</span><span><i style="background:#e05252"></i>Alpa ${ag.A}</span></div>`
+        ? `<div class="dsh-stack">${seg(ag.H, '#5B52B0')}${seg(ag.S, '#e0a030')}${seg(ag.I, '#6aa6d6')}${seg(ag.A, '#e05252')}</div>
+           <div class="dsh-leg"><span><i style="background:#5B52B0"></i>Hadir ${ag.H}</span><span><i style="background:#e0a030"></i>Sakit ${ag.S}</span><span><i style="background:#6aa6d6"></i>Izin ${ag.I}</span><span><i style="background:#e05252"></i>Alpa ${ag.A}</span></div>`
         : `<div class="dsh-empty">Belum ada data presensi bulan ini.</div>`;
       const grafikHtml = `<div class="card">
         <div class="dsh-title">Kehadiran 6 Minggu Terakhir <span class="dsh-sub">rata-rata % hadir per minggu</span></div>

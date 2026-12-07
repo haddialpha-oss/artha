@@ -234,7 +234,7 @@
       const ver = (state.dashboard && state.dashboard.appVersion) || '-';
       const modul = (judul, items) => `
         <div style="background:var(--canvas-bg);padding:18px;border-radius:12px;border:1px solid var(--border-light);">
-          <h4 style="color:var(--green-dark);margin:0 0 10px;font-size:14.5px;font-weight:800;">${judul}</h4>
+          <h4 style="color:var(--brand-dark);margin:0 0 10px;font-size:14.5px;font-weight:800;">${judul}</h4>
           <ul style="margin-left:18px;font-size:13px;color:var(--text-muted);line-height:1.7;">
             ${items.map(i => '<li><b style="color:var(--text-main);">' + i[0] + '</b> ' + i[1] + '</li>').join('')}
           </ul>
@@ -243,7 +243,7 @@
       document.getElementById('main').innerHTML = bkHeader_('Tentang Aplikasi', 'ARTHA — All-Rounder Teacher Assistant') + `
         <div class="card" style="padding:36px;line-height:1.8;max-width:900px;">
           <div style="text-align:center;margin-bottom:26px;">
-            <h1 style="color:var(--green-dark);font-size:28px;font-weight:800;margin-bottom:6px;">🌟 ARTHA</h1>
+            <h1 style="color:var(--brand-dark);font-size:28px;font-weight:800;margin-bottom:6px;">🌟 ARTHA</h1>
             <h3 style="color:var(--text-muted);font-size:15px;font-weight:600;">All-Rounder Teacher Assistant</h3>
             <div class="card-subtitle" style="margin-top:6px;">Versi ${esc(ver)}</div>
           </div>
@@ -260,7 +260,7 @@
 
           <hr style="border:none;border-top:1px dashed var(--border-light);margin:26px 0;">
 
-          <h3 style="color:var(--green-dark);font-size:17px;font-weight:800;margin-bottom:6px;">✨ Fitur Unggulan</h3>
+          <h3 style="color:var(--brand-dark);font-size:17px;font-weight:800;margin-bottom:6px;">✨ Fitur Unggulan</h3>
           <p style="font-size:13.5px;margin-bottom:16px;">Modul-modul ARTHA saling terintegrasi, mulai dari data dasar hingga rapor:</p>
 
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-bottom:26px;">
@@ -310,21 +310,21 @@
     function renderTentangPengembang() {
       document.getElementById('main').innerHTML = bkHeader_('Tentang Pengembang', 'Kenali orang di balik aplikasi ini.') + `
         <div class="card" style="padding:44px 36px;text-align:center;max-width:620px;margin:0 auto;">
-          <div style="width:140px;height:140px;border-radius:50%;overflow:hidden;margin:0 auto 20px;border:4px solid var(--green-pill);box-shadow:0 6px 15px rgba(0,0,0,0.1);background:#fff;position:relative;">
+          <div style="width:140px;height:140px;border-radius:50%;overflow:hidden;margin:0 auto 20px;border:4px solid var(--brand-pill);box-shadow:0 6px 15px rgba(0,0,0,0.1);background:#fff;position:relative;">
             <img src="${esc(DEV_INFO.foto)}" alt="${esc(DEV_INFO.nama)}" referrerpolicy="no-referrer"
                  style="width:100%;height:100%;object-fit:cover;object-position:center top;display:block;"
                  onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
-            <div style="display:none;position:absolute;inset:0;align-items:center;justify-content:center;color:var(--green-dark);">${svg('user', 56)}</div>
+            <div style="display:none;position:absolute;inset:0;align-items:center;justify-content:center;color:var(--brand-dark);">${svg('user', 56)}</div>
           </div>
-          <h2 style="color:var(--green-dark);font-size:24px;font-weight:800;margin-bottom:4px;">${esc(DEV_INFO.nama)}</h2>
+          <h2 style="color:var(--brand-dark);font-size:24px;font-weight:800;margin-bottom:4px;">${esc(DEV_INFO.nama)}</h2>
           <p style="font-size:14px;color:var(--text-muted);font-weight:600;margin-bottom:18px;">${esc(DEV_INFO.peran)}</p>
 
           <hr style="border:none;border-top:1px dashed var(--border-light);margin:18px 0;">
 
           <p style="font-size:14.5px;line-height:1.8;text-align:justify;margin-bottom:22px;">${DEV_INFO.deskripsi}</p>
 
-          <div style="background:var(--canvas-bg);padding:18px 22px;border-radius:12px;border-left:4px solid var(--green-light);display:inline-block;">
-            <p style="font-size:16px;font-style:italic;font-weight:600;color:var(--green-dark);margin:0;">“${esc(DEV_INFO.motto)}”</p>
+          <div style="background:var(--canvas-bg);padding:18px 22px;border-radius:12px;border-left:4px solid var(--brand-light);display:inline-block;">
+            <p style="font-size:16px;font-style:italic;font-weight:600;color:var(--brand-dark);margin:0;">“${esc(DEV_INFO.motto)}”</p>
           </div>
         </div>`;
     }
@@ -343,7 +343,7 @@
       document.getElementById('main').innerHTML = bkHeader_('Bantuan & Kontak', 'Hubungi pengembang bila Anda memerlukan bantuan.') + `
         <div class="card" style="padding:36px;max-width:620px;margin:0 auto;">
           <div style="text-align:center;margin-bottom:26px;">
-            <h3 style="color:var(--green-dark);font-size:20px;font-weight:800;margin-bottom:8px;">Butuh Bantuan?</h3>
+            <h3 style="color:var(--brand-dark);font-size:20px;font-weight:800;margin-bottom:8px;">Butuh Bantuan?</h3>
             <p style="color:var(--text-muted);font-size:14px;line-height:1.7;">Jika Anda mengalami kendala teknis, menemukan bug, atau memiliki saran pengembangan aplikasi, silakan hubungi pengembang melalui kontak di bawah ini:</p>
           </div>
           <div style="display:flex;flex-direction:column;gap:14px;">
@@ -365,10 +365,10 @@ function renderPlaceholder(id) {
           </div>
         </div>
         <div class="card placeholder">
-          <div style="width:52px; height:52px; border-radius:14px; background:var(--green-soft); color:var(--green-dark); display:flex; align-items: center; justify-content:center; margin-bottom:14px;">
+          <div style="width:52px; height:52px; border-radius:14px; background:var(--brand-soft); color:var(--brand-dark); display:flex; align-items: center; justify-content:center; margin-bottom:14px;">
             ${svg('layers', 24)}
           </div>
-          <h3 style="font-size:17px; font-weight:800; color:#182420; margin-bottom:6px;">Modul ${esc(label)}</h3>
+          <h3 style="font-size:17px; font-weight:800; color:#181725; margin-bottom:6px;">Modul ${esc(label)}</h3>
           <p style="font-size:13px; max-width:420px; line-height:1.5;">Halaman ini siap dibangun pada tahap pengembangan berikutnya mengikuti fondasi data yang telah aktif.</p>
         </div>
       `;

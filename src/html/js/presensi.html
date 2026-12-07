@@ -2,7 +2,7 @@
     /* ================= PRESENSI (GAYA 7KAIH: INPUT HARIAN + REKAP & PREDIKAT) ================= */
     // Model data TIDAK berubah (sesiList + records), jadi backend savePresensiMatrix / getPresensiData & Jurnal Kelas tetap kompatibel.
     const PRES_STATUS = [
-      { kode: 'H', nama: 'Hadir', color: '#519362' },
+      { kode: 'H', nama: 'Hadir', color: '#5B52B0' },
       { kode: 'S', nama: 'Sakit', color: '#d97706' },
       { kode: 'I', nama: 'Izin',  color: '#2563eb' },
       { kode: 'A', nama: 'Alpa',  color: '#dc2626' }
@@ -11,7 +11,7 @@
     // Ambang predikat kehadiran (% hadir). Ubah di sini bila sekolah memakai skala lain.
     const PRES_PREDIKAT = [
       { min: 95, label: 'Sangat Baik',     bg: '#dcfce7', fg: '#166534' },
-      { min: 85, label: 'Baik',            bg: '#e8f3eb', fg: '#3b744a' },
+      { min: 85, label: 'Baik',            bg: '#EEECFA', fg: '#433B94' },
       { min: 75, label: 'Cukup',           bg: '#fdf3e3', fg: '#8a4d12' },
       { min: 0,  label: 'Perlu Perhatian', bg: '#fdecea', fg: '#b91c1c' }
     ];

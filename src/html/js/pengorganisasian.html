@@ -645,10 +645,10 @@
             <td><span class="kode-pill">${esc(r.kode || '-')}</span></td>
             <td style="font-weight:700;">${jpIntra !== '' ? jpIntra : ''}</td>
             <td style="font-weight:700;">${jpKo}</td>
-            <td style="font-weight:800; color:var(--green-dark);">${targetTahun || ''}</td>
+            <td style="font-weight:800; color:var(--brand-dark);">${targetTahun || ''}</td>
             ${cells1}
             ${cells2}
-            <td style="font-weight:800; background:#e8f4ec;">${sum1}</td>
+            <td style="font-weight:800; background:#e8e7f5;">${sum1}</td>
             <td style="font-weight:800; background:#e8f0fe;">${sum2}</td>
             <td>${statusHtml}</td>
           </tr>
@@ -692,7 +692,7 @@
                   ${opts}
                 </select>
               </td>
-              <td><input type="text" class="form-input" style="padding:6px 9px; width:100px; background:#f4f7f5;" value="${esc(ek.kode || '')}" placeholder="Kode" readonly></td>
+              <td><input type="text" class="form-input" style="padding:6px 9px; width:100px; background:#f4f4f7;" value="${esc(ek.kode || '')}" placeholder="Kode" readonly></td>
               <td><input type="text" class="form-input" style="padding:6px 9px;" value="${esc(ek.pembina || '')}" placeholder="Nama Pembina" oninput="updateOrgEkskulField(${idx}, 'pembina', this.value)"></td>
               <td><input type="text" class="form-input" style="padding:6px 9px;" value="${esc(ek.jadwal || '')}" placeholder="Hari / Waktu" oninput="updateOrgEkskulField(${idx}, 'jadwal', this.value)"></td>
               <td class="no-print"><button type="button" class="icon-action del" onclick="removeOrgEkskulRow(${idx})">${svg('trash', 13)}</button></td>
@@ -759,7 +759,7 @@
 
           <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border-light); display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
             <div style="font-size:12px; color:var(--text-muted);">
-              Jenjang: <strong style="color:#182420;">${esc(meta.jenjangSLB)}</strong> (${meta.menitPerJP} menit/JP) • Tingkat: <strong style="color:#182420;">${esc(rm.tingkat || '-')}</strong> (${esc(rm.fase || '-')})
+              Jenjang: <strong style="color:#181725;">${esc(meta.jenjangSLB)}</strong> (${meta.menitPerJP} menit/JP) • Tingkat: <strong style="color:#181725;">${esc(rm.tingkat || '-')}</strong> (${esc(rm.fase || '-')})
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
               <button type="button" class="btn btn-white btn-sm" onclick="syncMatrixWithKurikuler()">↻ Sinkron Mapel Kurikuler</button>
@@ -796,7 +796,7 @@
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:8px;" class="no-print">
             <h2 style="margin-bottom:0;">${svg('layers', 16)} Matriks Sebaran JP Mingguan (S1M1–S1M20 & S2M1–S2M20)</h2>
             <div style="display:flex; gap:10px; font-size:11px; font-weight:700;">
-              <span style="background:#d9ede0; color:#245733; padding:3px 9px; border-radius:6px;">■ Semester 1 (S1M1–S1M20)</span>
+              <span style="background:#DDD9F4; color:#292457; padding:3px 9px; border-radius:6px;">■ Semester 1 (S1M1–S1M20)</span>
               <span style="background:#dbeafe; color:#1e40af; padding:3px 9px; border-radius:6px;">■ Semester 2 (S2M1–S2M20)</span>
             </div>
           </div>

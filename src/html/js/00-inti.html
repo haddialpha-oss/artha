@@ -21,13 +21,13 @@ function showAngulaModal({
   modal.id = 'angulaCustomModal';
   modal.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;z-index:99999;animation:angulaFadeIn .18s ease;font-family:inherit;backdrop-filter:blur(3px);';
   modal.innerHTML = `
-    <div style="background:#fff;border-radius:18px;padding:22px 24px;min-width:320px;max-width:460px;width:92%;box-shadow:0 20px 50px rgba(0,0,0,.25);animation:angulaPopIn .22s cubic-bezier(.2,.9,.3,1.2);border:1px solid var(--border-light,#e6ece9);">
-      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;"><span style="font-size:28px;">${iconMap[type]||'🛈'}<\/span><h3 style="margin:0;font-size:17px;font-weight:800;color:#182420;">${title}<\/h3><\/div>
+    <div style="background:#fff;border-radius:18px;padding:22px 24px;min-width:320px;max-width:460px;width:92%;box-shadow:0 20px 50px rgba(0,0,0,.25);animation:angulaPopIn .22s cubic-bezier(.2,.9,.3,1.2);border:1px solid var(--border-light,#e6e5ed);">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;"><span style="font-size:28px;">${iconMap[type]||'🛈'}<\/span><h3 style="margin:0;font-size:17px;font-weight:800;color:#181725;">${title}<\/h3><\/div>
       <div style="color:#374151;font-size:14px;line-height:1.55;margin-bottom:${isPrompt?'12px':'18px'};white-space:pre-wrap;">${message}<\/div>
       ${isPrompt?`<input id="angulaPromptInput" type="text" value="${String(defaultValue).replace(/"/g,'&quot;')}" placeholder="${placeholder}" style="width:100%;padding:10px 12px;border:1.5px solid var(--border-light,#d1d5db);border-radius:10px;font-size:14px;outline:none;box-sizing:border-box;font-family:inherit;"/>`:''}
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
         ${isConfirm||isPrompt?`<button id="angulaModalCancel" style="padding:9px 16px;border:1px solid var(--border-light,#d1d5db);background:#fff;color:#374151;border-radius:10px;font-weight:600;cursor:pointer;font-size:13.5px;">${cancelText}<\/button>`:''}
-        <button id="angulaModalOk" style="padding:9px 18px;border:none;color:#fff;border-radius:10px;font-weight:600;cursor:pointer;font-size:13.5px;background:${isDanger?'var(--danger,#dc2626)':'var(--green-frame,#2563eb)'};">${confirmText}<\/button>
+        <button id="angulaModalOk" style="padding:9px 18px;border:none;color:#fff;border-radius:10px;font-weight:600;cursor:pointer;font-size:13.5px;background:${isDanger?'var(--danger,#dc2626)':'var(--brand-frame,#2563eb)'};">${confirmText}<\/button>
       <\/div>
     <\/div>
     \x3Cstyle>@keyframes angulaFadeIn{from{opacity:0}to{opacity:1}}@keyframes angulaPopIn{from{transform:scale(.92);opacity:0}to{transform:scale(1);opacity:1}}<\/style>
@@ -237,7 +237,7 @@ function angulaPrompt(msg, title = 'Input', defaultValue = '', placeholder = '')
             Klik tombol di bawah untuk menyiapkan ruang kerja Anda. Semua data tersimpan di
             Google Drive Anda sendiri, bukan di server lain.
           </div>
-          <div style="background:#f3f7f4;border-radius:12px;padding:16px 18px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;line-height:1.8;margin-bottom:22px;">
+          <div style="background:#f3f3f7;border-radius:12px;padding:16px 18px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;line-height:1.8;margin-bottom:22px;">
             💝_WISNU_untuk_GURU_INDONESIA<br>
             &nbsp;&nbsp;└ ARTHA<br>
             &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├ ARTHA_database<br>
@@ -408,7 +408,7 @@ function angulaPrompt(msg, title = 'Input', defaultValue = '', placeholder = '')
       document.getElementById('sideNpsn').textContent = `NPSN: ${s.NPSN || '-'}`;
       const logoBox = document.getElementById('sideLogoBox');
       if (s.LogoUrl) { logoBox.innerHTML = `<img src="${s.LogoUrl}" alt="Logo">`; }
-      else { logoBox.innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22" stroke="var(--green-dark)" stroke-width="2" fill="none"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>`; }
+      else { logoBox.innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22" stroke="var(--brand-dark)" stroke-width="2" fill="none"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>`; }
 
       const pct = calcProfileCompletion(s);
       document.getElementById('sideProgressPct').textContent = `${pct}%`;

@@ -690,7 +690,7 @@
         <div style="margin-top:12px; padding-top:12px; border-top:1px dashed var(--border-light); display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:10px;">
           ${breaksList.map((br, bIdx) => `
             <div style="background:var(--canvas-bg); border:1px solid var(--border-light); border-radius:10px; padding:8px 10px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-              <strong style="font-size:11.5px; color:var(--green-dark);">Istirahat ${bIdx + 1}:</strong>
+              <strong style="font-size:11.5px; color:var(--brand-dark);">Istirahat ${bIdx + 1}:</strong>
               <input type="text" class="form-input" style="padding:5px 8px; font-size:12px; width:135px;" value="${esc(br.label || '')}" placeholder="Label (mis. Sholat)" onchange="onUpdateBreakItem(${bIdx}, 'label', this.value)">
               <span style="font-size:11.5px; color:var(--text-muted);">Stlh JP</span>
               <input type="number" min="1" max="13" class="form-input" style="padding:5px 6px; font-size:12px; width:54px;" value="${br.afterJp}" onchange="onUpdateBreakItem(${bIdx}, 'afterJp', this.value)">
@@ -778,7 +778,7 @@
 
         return `
           <tr>
-            <td style="white-space:nowrap; font-weight:700; color:#182420; background:#f8fafc;">
+            <td style="white-space:nowrap; font-weight:700; color:#181725; background:#f8fafc;">
               JP ${sl.jpNumber}<br>
               <span style="font-size:10.5px; color:var(--text-muted); font-weight:600;">${esc(sl.start)} – ${esc(sl.end)}</span>
             </td>
@@ -801,7 +801,7 @@
         return `
           <tr>
             <td style="font-weight:700; color:var(--text-muted);">${idx + 1}</td>
-            <td style="font-weight:700; color:#182420;">${esc(item.nama)}</td>
+            <td style="font-weight:700; color:#181725;">${esc(item.nama)}</td>
             <td><span class="kode-pill">${esc(item.kode || '-')}</span></td>
             <td>${esc(item.jenis)}</td>
             <td style="text-align:center; font-weight:700;">${tgt} JP</td>
@@ -884,7 +884,7 @@
                   </label>
                 `;
               }).join('')}
-              <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer; margin-left:8px; color:var(--green-dark); font-weight:700;">
+              <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer; margin-left:8px; color:var(--brand-dark); font-weight:700;">
                 <input type="checkbox" ${cfg.autoRoutines ? 'checked' : ''} onchange="state.jdwConfig.autoRoutines=this.checked; renderPenjadwalanWorkspace();"> Upacara / Senam / Literasi Otomatis
               </label>
             </div>

@@ -40,3 +40,17 @@ jadi fungsi bisa saling memanggil lintas file. Frontend dirakit dari potongan HT
 - Satu modul = satu file backend + satu file frontend dengan nama yang sama.
 - Fungsi privat berakhiran `_`. Tambahkan awalan modul bila nama berpotensi bentrok.
 - Jangan commit data murid, backup, atau foto ke repo.
+
+## Warna (tema Indigo nusantara)
+Semua warna utama ada di `:root` pada `src/html/css/style.html`. Ubah di sana untuk ganti tema.
+
+| Variabel | Nilai | Fungsi |
+|---|---|---|
+| `--brand-frame` | `#5B52B0` | latar sidebar, tombol utama |
+| `--brand-dark` | `#433B94` | judul, teks aksen |
+| `--brand-light` | `#8A82D6` | scrollbar, hover |
+| `--brand-soft` | `#EEECFA` | latar lembut |
+| `--brand-pill` | `#DDD9F4` | lencana |
+| `--slate-btn` / `-hover` | `#4A4F7A` / `#3A3E63` | tombol sekunder |
+
+Warna hijau/merah/kuning yang tersisa sengaja dipertahankan karena bermakna status (hadir, sukses, peringatan, bahaya).
