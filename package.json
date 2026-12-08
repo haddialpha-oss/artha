@@ -2,7 +2,7 @@
   "name": "artha",
   "private": true,
   "scripts": {
-    "test": "node tests/backend.test.js && node tests/kurikuler.test.js && node tests/peserta.test.js && node tests/frontend.test.js && node tests/kurikuler-form.test.js"
+    "test": "node tests/backend.test.js && node tests/kurikuler.test.js && node tests/peserta.test.js && node tests/rombel-peran.test.js && node tests/frontend.test.js && node tests/kurikuler-form.test.js && node tests/penilaian-rapor.test.js"
   },
   "devDependencies": {
     "jsdom": "^31.0.1"

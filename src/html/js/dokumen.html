@@ -152,7 +152,7 @@
       const rm = dokRm_();
       return (rm && rm.tahunAjaran) || (dokS_().TahunAjaranAktif || '');
     }
-    function dokSebutan_() { return normStr_(dokS_().Penugasan) === 'wali kelas' ? 'Wali Kelas' : 'Guru Kelas'; }
+    function dokSebutan_() { return peranRombel_(dokRm_(), dokS_()); }
     function dokNamaGuru_() { const rm = dokRm_(); return (rm && rm.waliKelas) || dokS_().NamaGuru || ''; }
     function dokMurid_() {
       return ((dokState.data && dokState.data.muridList) || [])

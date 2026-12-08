@@ -251,6 +251,7 @@
           await loadTahunAjaranOptionsForRombel(item.tahunAjaran);
           document.getElementById('rombelSemester').value = item.semester;
           document.getElementById('rombelWali').value = item.waliKelas;
+          document.getElementById('rombelPeran').value = item.peranGuru || '';
           document.getElementById('rombelCatatan').value = item.catatan;
         }
       } else {
@@ -260,6 +261,7 @@
         document.getElementById('rombelJenjang').value = s.Jenjang || '';
         document.getElementById('rombelJenisSekolah').value = s.JenisSekolah || 'Sekolah Reguler';
         document.getElementById('rombelWali').value = s.NamaGuru || '';
+        document.getElementById('rombelPeran').value = '';
         updateTingkatOptions('rombelFase', 'rombelTingkat');
       }
       document.getElementById('modalRombel').classList.add('show');

@@ -175,6 +175,16 @@
               <input type="text" name="waliKelas" id="rombelWali" class="form-input">
             </div>
             <div class="form-group full">
+              <label class="form-label">Peran Saya di Kelas Ini</label>
+              <select name="peranGuru" id="rombelPeran" class="form-input">
+                <option value="">Ikuti setelan Profil Guru</option>
+                <option value="Wali Kelas">Wali Kelas</option>
+                <option value="Guru Kelas">Guru Kelas</option>
+                <option value="Guru Mapel">Guru Mapel</option>
+              </select>
+              <div class="krk-hint">Menentukan sebutan pada rapor dan dokumen kelas ini (mis. "Wali Kelas 7A"). Satu guru boleh punya peran berbeda di tiap kelas.</div>
+            </div>
+            <div class="form-group full">
               <label class="form-label">Catatan</label>
               <input type="text" name="catatan" id="rombelCatatan" class="form-input" placeholder="Opsional...">
             </div>
@@ -596,6 +606,7 @@
 <?!= include('html/js/dashboard'); ?>
 <?!= include('html/js/murid'); ?>
 <?!= include('html/js/peserta-mapel'); ?>
+<?!= include('html/js/peran-rombel'); ?>
 <?!= include('html/js/kurikuler'); ?>
 <?!= include('html/js/elemen-cp'); ?>
 <?!= include('html/js/analisis-cp'); ?>

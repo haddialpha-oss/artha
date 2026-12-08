@@ -53,4 +53,44 @@
       }
       return { tipe: 'semua', teks: 'Semua murid', n: 0 };
     }
+
+    /** Cara penilaian efektif satu mapel: 'TP' atau 'NilaiAkhir'. Data lama (kosong) mengikuti setelan Penugasan. */
+    function modePenilaianMapel_(item, settings) {
+      const c = item && item.caraPenilaian;
+      if (c === 'TP' || c === 'NilaiAkhir') return c;
+      return String((settings || {}).Penugasan || '').trim().toLowerCase() === 'wali kelas' ? 'NilaiAkhir' : 'TP';
+    }
+
+    /** Apakah murid ini mengikuti mapel ini? */
+    function muridIkutMapel_(item, murid, pesertaList) {
+      return muridPesertaMapel_(item, [murid], pesertaList).length > 0;
+    }
+
+    function pesertaNamaRingkas_(daftar) {
+      const nama = daftar.map(m => m.namaPesertaDidik);
+      return nama.length <= 3 ? nama.join(', ') : nama.slice(0, 3).join(', ') + ' dan ' + (nama.length - 3) + ' lainnya';
+    }
+
+    /**
+     * Peringatan untuk satu kelas: murid yang agamanya kosong atau yang agamanya belum punya mapel agama,
+     * serta mapel "Murid tertentu" tanpa peserta. Mengembalikan daftar kalimat (kosong bila aman).
+     */
+    function pesertaPeringatan_(mapelList, muridList, pesertaList) {
+      const out = [];
+      const mapel = mapelList || [], murid = muridList || [];
+      const mapelAgama = mapel.filter(x => x.pesertaMode === 'Agama');
+      if (mapelAgama.length) {
+        const tanpaAgama = murid.filter(m => !agamaKanon_(m.agama));
+        if (tanpaAgama.length) out.push(tanpaAgama.length + ' murid belum diisi agamanya (' + pesertaNamaRingkas_(tanpaAgama) + '), sehingga belum masuk ke mata pelajaran agama mana pun. Lengkapi di Data Murid.');
+        const tersedia = {};
+        mapelAgama.forEach(x => { tersedia[x.pesertaAgama] = true; });
+        const hilang = {};
+        murid.forEach(m => { const a = agamaKanon_(m.agama); if (a && !tersedia[a]) (hilang[a] = hilang[a] || []).push(m); });
+        Object.keys(hilang).forEach(a => out.push(hilang[a].length + ' murid beragama ' + a + ' (' + pesertaNamaRingkas_(hilang[a]) + ') belum punya mata pelajaran agama di kelas ini. Tambahkan di Data Kurikuler.'));
+      }
+      mapel.filter(x => x.pesertaMode === 'Tertentu').forEach(x => {
+        if (muridPesertaMapel_(x, murid, pesertaList).length === 0) out.push('Mata pelajaran "' + x.namaKurikuler + '" belum punya peserta di kelas ini. Atur di Data Kurikuler.');
+      });
+      return out;
+    }
 </script>

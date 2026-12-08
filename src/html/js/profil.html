@@ -68,11 +68,12 @@
                   </select>
                 </div>
                 <div class="form-group">
-                  <label class="form-label">Jabatan / Penugasan</label>
+                  <label class="form-label">Penugasan Bawaan</label>
                   <select class="form-input" name="Penugasan">
                     <option value="Guru Kelas" ${s.Penugasan === 'Guru Kelas' ? 'selected' : ''}>Guru Kelas</option>
                     <option value="Wali Kelas" ${s.Penugasan === 'Wali Kelas' ? 'selected' : ''}>Wali Kelas</option>
                   </select>
+                  <div class="krk-hint">Dipakai bila sebuah rombel belum diberi peran, dan untuk data lama. Peran tiap kelas diatur di <b>Data Rombel</b>.</div>
                 </div>
                 <div class="form-group"><label class="form-label">No. Handphone / WhatsApp</label><input class="form-input" name="NoHPGuru" value="${esc(s.NoHPGuru)}"></div>
                 <div class="form-group"><label class="form-label">Email Guru</label><input class="form-input" type="email" name="EmailGuru" value="${esc(s.EmailGuru)}" placeholder="nama@email.com"></div>

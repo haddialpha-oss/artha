@@ -14,9 +14,13 @@ function getRombelList() {
     tahunAjaran: String(r.TahunAjaran || ''),
     semester: String(r.Semester || 'Ganjil'),
     waliKelas: String(r.WaliKelas || ''),
-    catatan: String(r.Catatan || '')
+    catatan: String(r.Catatan || ''),
+    // Peran guru di rombel ini: 'Wali Kelas' | 'Guru Kelas' | 'Guru Mapel'; kosong = ikuti setelan Penugasan di Profil.
+    peranGuru: ROMBEL_PERAN_.indexOf(String(r.PeranGuru || '')) !== -1 ? String(r.PeranGuru) : ''
   }));
 }
+
+const ROMBEL_PERAN_ = ['Wali Kelas', 'Guru Kelas', 'Guru Mapel'];
 
 function saveRombel(payload) {
   return withLock_(() => {
@@ -24,7 +28,7 @@ function saveRombel(payload) {
     const ss = getSpreadsheet_();
     const headers = [
       'ID', 'NamaKelas', 'Fase', 'Tingkat', 'Jenjang', 'JenisSekolah',
-      'TahunAjaran', 'Semester', 'WaliKelas', 'Catatan', 'UpdatedAt'
+      'TahunAjaran', 'Semester', 'WaliKelas', 'Catatan', 'UpdatedAt', 'PeranGuru'
     ];
     const sh = getOrCreateSheet_(ss, SHEET_NAMES.ROMBEL, headers);
     const list = getRombelList();
@@ -54,7 +58,8 @@ function saveRombel(payload) {
       Semester: semester,
       WaliKelas: String(payload.waliKelas || '').trim(),
       Catatan: String(payload.catatan || '').trim(),
-      UpdatedAt: new Date().toISOString()
+      UpdatedAt: new Date().toISOString(),
+      PeranGuru: ROMBEL_PERAN_.indexOf(String(payload.peranGuru || '').trim()) !== -1 ? String(payload.peranGuru).trim() : ''
     };
 
     if (existingIdx >= 0) {
@@ -73,7 +78,7 @@ function deleteRombel(id) {
     const ss = getSpreadsheet_();
     const headers = [
       'ID', 'NamaKelas', 'Fase', 'Tingkat', 'Jenjang', 'JenisSekolah',
-      'TahunAjaran', 'Semester', 'WaliKelas', 'Catatan', 'UpdatedAt'
+      'TahunAjaran', 'Semester', 'WaliKelas', 'Catatan', 'UpdatedAt', 'PeranGuru'
     ];
     const sh = getOrCreateSheet_(ss, SHEET_NAMES.ROMBEL, headers);
 

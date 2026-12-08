@@ -77,6 +77,7 @@ function getPenilaianData(kelasId) {
     muridList: getMuridListMapped_(ss, true, rombelList),
     kelasId: kid,
     kurikulerItems: getKurikulerItemsMapped_(ss, rombelList),
+    pesertaList: getPesertaMapelList_(ss).filter(milikKelas),
     orgList: getPengorganisasianListMapped_(ss).filter(milikKelas),
     tpList: getTPListMapped_(ss).filter(milikKelas),
     dplList: getDPLListMapped_(ss).filter(milikKelas),

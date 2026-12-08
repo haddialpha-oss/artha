@@ -1,0 +1,10 @@
+<script>
+    /* ================= PERAN GURU PER ROMBEL ================= */
+    /* Satu guru bisa menjadi Wali Kelas di satu rombel dan Guru Mapel di rombel lain, jadi sebutan
+       pada rapor dan dokumen ditentukan per rombel. Rombel tanpa pilihan mengikuti setelan Penugasan di Profil. */
+    function peranRombel_(rombel, settings) {
+      const p = rombel && rombel.peranGuru;
+      if (p === 'Wali Kelas' || p === 'Guru Kelas' || p === 'Guru Mapel') return p;
+      return String((settings || {}).Penugasan || '').trim().toLowerCase() === 'wali kelas' ? 'Wali Kelas' : 'Guru Kelas';
+    }
+</script>

@@ -70,8 +70,22 @@ mapel pilihan, program SLB). Dua pengaturan independen pada tiap mapel Intrakuri
 - `Tertentu` disimpan per rombel (bukan di baris Kurikuler) karena Kurikuler berlaku lintas tahun ajaran sedangkan rombel per tahun.
 - Satu fungsi inti `muridPesertaMapel_(item, muridList, pesertaList)` (html/js/peserta-mapel.html) dipakai semua modul.
 - Skenario: PAI diajar sendiri (Agama Islam, TP) | PAK nilai dari guru lain (Agama Kristen, NilaiAkhir) | PAK dibuat sendiri (Agama Kristen, TP).
-- Tahap berikutnya (3.2d): Penilaian dan Rapor memakai fungsi ini dan mode per mapel; sebutan "Wali Kelas / Guru Kelas / Guru Mapel"
-  ditentukan per rombel (bukan Profil); peringatan murid tanpa agama atau agama tanpa mapel.
+- 3.2d (selesai): Penilaian dan Rapor memakai fungsi ini dan mode per mapel. Rapor menghitung daftar mapel PER MURID.
+  Peringatan: murid tanpa agama, agama tanpa mapel, mapel "Tertentu" tanpa peserta.
+- Peran guru per rombel: kolom `PeranGuru` pada sheet Rombel ('Wali Kelas' | 'Guru Kelas' | 'Guru Mapel'; kosong = ikut
+  Penugasan di Profil, yang kini disebut "Penugasan Bawaan"). Menentukan sebutan pada rapor dan dokumen.
+- Tautan mapel -> rombel (`getKKMapelIntraForRombel`): fase DAN tingkat harus cocok; sisi yang kosong tidak membatasi.
+  (Dulu "tingkat ATAU fase" sehingga mapel tingkat lain yang belum punya rombel ikut tampil di kelas lain.)
+
+## 6d. Catatan SLB (DITUNDA ke tahap 3.7)
+Pada SLB tingkat tidak terikat fase: murid kelas VI bisa mempelajari Fase A. Dampaknya:
+- Form Rombel dan Data Kurikuler membatasi pilihan tingkat menurut fase (TINGKAT_BY_FASE): Fase A + kelas VI belum bisa dipilih.
+- Tautan mapel -> rombel mensyaratkan fase dan tingkat cocok.
+- Belum ada fase belajar per murid (sheet Murid tidak punya kolom fase).
+Yang TIDAK terganggu: Elemen & CP dan Analisis (kunci mapel + fase), serta Peserta mapel.
+Rencana: rombel `JenisSekolah` SLB melonggarkan batas tingkat-fase; tambah `FaseBelajar` per murid (hasil Asesmen Fase dari ARUNDA);
+tambah mode Peserta "Fase belajar murid" (murid yang FaseBelajar-nya = fase mapel, lintas kelas). Kosongnya fase/tingkat
+pada tautan mapel -> rombel sudah tidak membatasi, jadi kait ini sudah tersedia.
 
 ## 7. Urutan kerja
 - 3.1 Fondasi data: Settings, MasterMapel, kolom baru Kurikuler, helper fase, kerangka menu.

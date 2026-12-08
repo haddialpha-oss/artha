@@ -57,7 +57,12 @@
     }
 
     /* ---------- data bantu ---------- */
-    function nilaiIsWali_() { return normStr_(((nilaiState.data && nilaiState.data.settings) || {}).Penugasan) === 'wali kelas'; }
+    /** Cara penilaian ditentukan PER MAPEL (Data Kurikuler); data lama mengikuti setelan Penugasan. */
+    function nilaiIsWali_(mapel) { return modePenilaianMapel_(mapel, (nilaiState.data && nilaiState.data.settings) || {}) === 'NilaiAkhir'; }
+    function nilaiPesertaList_() { return (nilaiState.data && nilaiState.data.pesertaList) || []; }
+    /** Murid kelas ini yang mengikuti mapel tersebut (agama, murid tertentu, atau semua). */
+    function nilaiMuridMapel_(mapel) { return muridPesertaMapel_(mapel, nilaiMurid_(), nilaiPesertaList_()); }
+    function nilaiIkut_(murid, mapel) { return muridIkutMapel_(mapel, murid, nilaiPesertaList_()); }
     function nilaiRombel_() { return (nilaiState.data.rombelList || []).find(r => r.id === nilaiState.kelasId) || null; }
     function nilaiTA_() {
       const rm = nilaiRombel_();
@@ -100,9 +105,9 @@
       if (!rec) return null;
       return nilaiRata_(tps.map(t => nilaiNum_((rec.tp || {})[t.id])).concat([nilaiNum_(rec.sts), nilaiNum_(rec.sas)]));
     }
-    function nilaiAkhir_(rec, tps) {
+    function nilaiAkhir_(rec, tps, mapel) {
       if (!rec) return null;
-      return nilaiIsWali_() ? nilaiNum_(rec.nilaiMapel) : nilaiAkhirTP_(rec, tps);
+      return nilaiIsWali_(mapel) ? nilaiNum_(rec.nilaiMapel) : nilaiAkhirTP_(rec, tps);
     }
     function nilaiFrasaTP_(teks) {
       let s = String(teks || '').trim().replace(/[.;,\s]+$/, '');
@@ -128,9 +133,9 @@
         : `Perlu penguatan dalam ${min.teks}.`;
       return awal + ' ' + akhir;
     }
-    function nilaiDeskripsi_(murid, rec, tps, kktp) {
+    function nilaiDeskripsi_(murid, rec, tps, kktp, mapel) {
       if (!rec) return '';
-      if (nilaiIsWali_()) return rec.deskripsiMapel || '';
+      if (nilaiIsWali_(mapel)) return rec.deskripsiMapel || '';
       return rec.deskripsiTP || nilaiDeskripsiOtomatis_(murid.namaPesertaDidik, rec, tps, kktp);
     }
 
@@ -184,7 +189,7 @@
         const mapel = mapels.find(m => m.id === ns.mapelId);
         if (!mapel) return;
         ns.kktp = nilaiKKTPMapel_(mapel);
-        murid.forEach(m => {
+        nilaiMuridMapel_(mapel).forEach(m => {
           const r = nilaiRec_(ns.data.nilaiIntra, m.id, mapel.id) || {};
           ns.draft[m.id] = {
             tp: Object.assign({}, r.tp), sts: r.sts === undefined ? '' : r.sts, sas: r.sas === undefined ? '' : r.sas,
@@ -261,7 +266,7 @@
           extra = `
             <div class="form-group"><label class="form-label">Mata Pelajaran</label>
               <select class="form-input" onchange="onNilaiFilter('mapel', this)">${mapels.map(m =>
-                `<option value="${esc(m.id)}" ${m.id === ns.mapelId ? 'selected' : ''}>${esc(m.namaKurikuler)}</option>`).join('')}</select></div>
+                `<option value="${esc(m.id)}" ${m.id === ns.mapelId ? 'selected' : ''}>${esc(m.namaKurikuler)}${nilaiMuridMapel_(m).length < nilaiMurid_().length ? ' (' + nilaiMuridMapel_(m).length + ' murid)' : ''}</option>`).join('')}</select></div>
             <div class="form-group"><label class="form-label">KKM / KKTP</label>
               <input type="number" class="form-input" min="0" max="100" value="${esc(String(ns.kktp))}" placeholder="mis. 70" oninput="onNilaiKKTP(this)"></div>`;
         }
@@ -305,17 +310,24 @@
       const ns = nilaiState;
       const mapel = nilaiMapel_().find(m => m.id === ns.mapelId);
       if (!mapel) return nilaiKosong_('Belum ada mata pelajaran Intrakurikuler untuk rombel ini.', 'data-kurikuler', 'Buka Data Kurikuler');
-      const wali = nilaiIsWali_();
+      const wali = nilaiIsWali_(mapel);
       const tps = nilaiTPMapel_(mapel.id);
+      const pes = nilaiMuridMapel_(mapel);
+      const peringatan = pesertaPeringatan_(nilaiMapel_(), murid, nilaiPesertaList_());
       const mode = `
         <div class="jr-chips no-print" style="margin-bottom:10px;">
-          <span class="jr-chip jr-chip-h">Mode: ${wali ? 'Wali Kelas (nilai dari guru mapel)' : 'Guru Kelas (nilai per TP)'}</span>
-          <span style="font-size:12px;color:var(--text-muted);">Mode mengikuti Penugasan di
-            <a href="#" onclick="goToGuruProfile();return false;">Profil Guru</a>.</span>
-        </div>`;
+          <span class="jr-chip jr-chip-h">Cara penilaian: ${wali ? 'Nilai akhir saja (nilai dari guru lain)' : 'Per TP (nilai harian, STS, SAS)'}</span>
+          ${pes.length < murid.length ? `<span class="jr-chip">${pes.length} dari ${murid.length} murid mengikuti mapel ini</span>` : ''}
+          <span style="font-size:12px;color:var(--text-muted);">Diatur per mata pelajaran di
+            <a href="#" onclick="selectMenu('data-kurikuler');return false;">Data Kurikuler</a>.</span>
+        </div>
+        ${peringatan.map(p => `<div class="jr-empty no-print" style="margin:0 0 8px;text-align:left;color:var(--peach-text);">${esc(p)}</div>`).join('')}`;
+      if (pes.length === 0) {
+        return mode + nilaiKosong_('Tidak ada murid di kelas ini yang mengikuti mata pelajaran ' + esc(mapel.namaKurikuler) + '.', 'data-kurikuler', 'Buka Data Kurikuler');
+      }
 
       if (wali) {
-        const rows = murid.map((m, i) => {
+        const rows = pes.map((m, i) => {
           const d = ns.draft[m.id];
           return `<tr>${nilaiBarisMurid_(m, i)}
             <td class="nilai-c">${nilaiInputAngka_(m.id, 'nilaiMapel', '', d.nilaiMapel)}</td>
@@ -337,7 +349,7 @@
              <ul style="padding:8px 0 0 18px;line-height:1.55;">${tps.map(t => `<li><b>${esc(t.kodeTP)}</b> — ${esc(t.deskripsiTP)}</li>`).join('')}</ul></details>`
         : `<div class="jr-empty">Mapel ini belum memiliki TP pada semester ${esc(ns.semester)}. Isi TP di Kelengkapan Kurikuler agar kolom nilai per TP dan deskripsi otomatis muncul.
              <div style="margin-top:10px;"><button type="button" class="btn btn-outline" onclick="selectMenu('kelengkapan-kurikuler')">Buka Kelengkapan Kurikuler</button></div></div>`;
-      const rows = murid.map((m, i) => {
+      const rows = pes.map((m, i) => {
         const d = ns.draft[m.id];
         const na = nilaiAkhirTP_(d, tps);
         const auto = nilaiDeskripsiOtomatis_(m.namaPesertaDidik, d, tps, ns.kktp);
@@ -372,7 +384,7 @@
       if (!el) return;
       const tr = el.closest('tr');
       const d = nilaiState.draft[muridId];
-      if (nilaiIsWali_()) {
+      if (nilaiIsWali_(nilaiMapel_().find(m => m.id === nilaiState.mapelId))) {
         const inp = tr.querySelector('input[data-field="nilaiMapel"]');
         inp.classList.toggle('nilai-kurang', !!nilaiKelasKurang_(nilaiNum_(d.nilaiMapel)));
         return;
@@ -542,7 +554,7 @@
           <div><div>Mengetahui,</div><div>Kepala Sekolah</div><div style="height:55px;"></div>
             <div><strong><u>${esc(s.NamaKepsek || '....................................')}</u></strong></div><div>NIP. ${esc(s.NIPKepsek || '-')}</div></div>
           <div><div>${esc(s.Kabupaten || '....................')}, .......................... 20....</div>
-            <div>Guru Kelas / ${esc(rpSebutan_())} ${esc(rm.namaKelas)}</div><div style="height:55px;"></div>
+            <div>Guru Kelas / ${esc(rpSebutan_(rm))} ${esc(rm.namaKelas)}</div><div style="height:55px;"></div>
             <div><strong><u>${esc(rm.waliKelas || s.NamaGuru || '....................................')}</u></strong></div><div>NIP. ${esc(s.NIP || '-')}</div></div>
         </div>`;
     }
@@ -552,7 +564,7 @@
       if (!mapels.length) return '<div class="jr-empty">Belum ada mata pelajaran Intrakurikuler.</div>';
       const info = mapels.map(m => ({ m: m, tps: nilaiTPMapel_(m.id), kktp: nilaiNum_(nilaiKKTPMapel_(m)) }));
       const data = murid.map(mr => {
-        const nilai = info.map(x => nilaiAkhir_(nilaiRec_(nilaiState.data.nilaiIntra, mr.id, x.m.id), x.tps));
+        const nilai = info.map(x => nilaiIkut_(mr, x.m) ? nilaiAkhir_(nilaiRec_(nilaiState.data.nilaiIntra, mr.id, x.m.id), x.tps, x.m) : null);
         const ada = nilai.filter(v => v !== null);
         return {
           murid: mr, nilai: nilai,
@@ -589,13 +601,13 @@
       const tabel = (judul, head, rows) => `<div class="card-title" style="margin:14px 0 6px;">${judul}</div>
         <table class="pmb-table"><thead><tr>${head}</tr></thead><tbody>${rows || '<tr><td colspan="6">Belum ada data.</td></tr>'}</tbody></table>`;
 
-      const intra = nilaiMapel_().map((mp, i) => {
+      const intra = nilaiMapel_().filter(mp => nilaiIkut_(m, mp)).map((mp, i) => {
         const tps = nilaiTPMapel_(mp.id);
         const rec = nilaiRec_(ns.data.nilaiIntra, m.id, mp.id);
         const kktp = nilaiKKTPMapel_(mp);
-        const na = nilaiAkhir_(rec, tps);
+        const na = nilaiAkhir_(rec, tps, mp);
         return `<tr><td class="pmb-no">${i + 1}</td><td>${esc(mp.namaKurikuler)}</td><td class="nilai-c">${esc(String(kktp === '' ? '-' : kktp))}</td>
-          <td class="nilai-c">${na === null ? '-' : na}</td><td>${esc(nilaiDeskripsi_(m, rec, tps, kktp) || '-')}</td></tr>`;
+          <td class="nilai-c">${na === null ? '-' : na}</td><td>${esc(nilaiDeskripsi_(m, rec, tps, kktp, mp) || '-')}</td></tr>`;
       }).join('');
 
       const rk = nilaiRec_(ns.data.nilaiKoku, m.id);

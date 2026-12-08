@@ -118,7 +118,7 @@ function ensureSheetsInitialized_() {
 
   getOrCreateSheet_(ss, SHEET_NAMES.ROMBEL, [
     'ID', 'NamaKelas', 'Fase', 'Tingkat', 'Jenjang', 'JenisSekolah',
-    'TahunAjaran', 'Semester', 'WaliKelas', 'Catatan', 'UpdatedAt'
+    'TahunAjaran', 'Semester', 'WaliKelas', 'Catatan', 'UpdatedAt', 'PeranGuru'
   ]);
 
   getOrCreateSheet_(ss, SHEET_NAMES.MURID, [

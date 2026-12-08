@@ -133,7 +133,11 @@
     }
     function rpSem_() { return raporState.menu === 'rekap-kenaikan' ? 'Genap' : raporState.semester; }
     function rpPer_(x, sem) { return matchPeriodeKK_(x, rpTA_(), sem); }
-    function rpIsWali_() { return normStr_(((raporState.data && raporState.data.settings) || {}).Penugasan) === 'wali kelas'; }
+    /** Cara penilaian ditentukan PER MAPEL (Data Kurikuler); data lama mengikuti setelan Penugasan. */
+    function rpIsWali_(item) { return modePenilaianMapel_(item, (raporState.data && raporState.data.settings) || {}) === 'NilaiAkhir'; }
+    function rpPesertaList_() { return (raporState.data && raporState.data.pesertaList) || []; }
+    /** Apakah murid ini mengikuti mapel tersebut (agama / murid tertentu / semua)? */
+    function rpIkut_(m, item) { return muridIkutMapel_(item, m, rpPesertaList_()); }
     function rpMurid_() {
       return (raporState.data.muridList || [])
         .filter(m => m.kelasId === raporState.kelasId && (m.statusMurid || 'Aktif') === 'Aktif')
@@ -173,9 +177,9 @@
       return rpMapel_().map(m => ({ m: m, tps: rpTP_(m.id, sem), kktp: rpNum_(rpKKTP_(m, sem, aktif)) }));
     }
     /** Sama dengan menu Nilai: mode Wali Kelas memakai nilai yang diketik; selain itu rata-rata TP, STS, dan SAS. */
-    function rpAkhir_(rec, tps) {
+    function rpAkhir_(rec, tps, item) {
       if (!rec) return null;
-      if (rpIsWali_()) return rpNum_(rec.nilaiMapel);
+      if (rpIsWali_(item)) return rpNum_(rec.nilaiMapel);
       return rpRata_(tps.map(t => rpNum_((rec.tp || {})[t.id])).concat([rpNum_(rec.sts), rpNum_(rec.sas)]));
     }
     function rpFrasa_(teks) {
@@ -198,9 +202,9 @@
       const akhir = (batas !== null && min.n < batas) ? `Perlu bimbingan dalam ${min.teks}.` : `Perlu penguatan dalam ${min.teks}.`;
       return awal + ' ' + akhir;
     }
-    function rpDesk_(murid, rec, tps, kktp) {
+    function rpDesk_(murid, rec, tps, kktp, item) {
       if (!rec) return '';
-      if (rpIsWali_()) return rec.deskripsiMapel || '';
+      if (rpIsWali_(item)) return rec.deskripsiMapel || '';
       return rec.deskripsiTP || rpDeskOto_(murid.namaPesertaDidik, rec, tps, kktp);
     }
     function rpSubDPL_(sem) {
@@ -264,7 +268,11 @@
       return !!akhir && rpTingkatNum_() === akhir;
     }
     function rpNamaWali_() { const rm = rpRombel_(); return (rm && rm.waliKelas) || rpS_().NamaGuru || ''; }
-    function rpSebutan_() { return normStr_(rpS_().Penugasan) === 'wali kelas' ? 'Wali Kelas' : 'Guru Kelas'; }
+    /** Sebutan guru pada rapor = peran guru di rombel tersebut. rm opsional (halaman lain memanggilnya tanpa state rapor). */
+    function rpSebutan_(rm) {
+      const rombel = rm || (raporState.data && raporState.data.rombelList ? rpRombel_() : null);
+      return peranRombel_(rombel, rpS_());
+    }
 
     /* ---------- catatan wali & deskripsi kokurikuler otomatis ---------- */
     function rpCatatanTabel_() {
@@ -280,7 +288,7 @@
     }
     /** Rata-rata nilai akhir semua mapel intrakurikuler yang sudah dinilai (dibulatkan), atau null bila belum ada. */
     function rpRataMurid_(m, info, sem) {
-      const v = info.map(x => rpAkhir_(rpRec_(raporState.data.nilaiIntra, m.id, x.m.id, sem), x.tps)).filter(n => n !== null);
+      const v = info.filter(x => rpIkut_(m, x.m)).map(x => rpAkhir_(rpRec_(raporState.data.nilaiIntra, m.id, x.m.id, sem), x.tps, x.m)).filter(n => n !== null);
       return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null;
     }
     function rpCatatanOto_(rata) {
@@ -517,7 +525,7 @@
             ['5', 'Alamat Sekolah', s.AlamatSekolah], ['', 'Desa / Kelurahan', s.Desa, 1], ['', 'Kecamatan', s.Kecamatan, 1],
             ['', 'Kabupaten / Kota', s.Kabupaten, 1], ['', 'Provinsi', s.Provinsi, 1], ['', 'Kode Pos', s.KodePos, 1],
             ['6', 'Email Sekolah', s.EmailSekolah], ['7', 'Nama Kepala Sekolah', s.NamaKepsek], ['8', 'NIP Kepala Sekolah', s.NIPKepsek],
-            ['9', (normStr_(s.Penugasan) === 'wali kelas' ? 'Wali Kelas' : 'Guru Kelas'), rpNamaWali_()], ['10', 'NIP / NUPTK Guru', [s.NIP, s.NUPTK].filter(Boolean).join(' / ')]
+            ['9', rpSebutan_(rm), rpNamaWali_()], ['10', 'NIP / NUPTK Guru', [s.NIP, s.NUPTK].filter(Boolean).join(' / ')]
           ])}
         </section>`;
     }
@@ -561,7 +569,7 @@
       const info = rpInfoMapel_(sem);
       const murid = rpMurid_();
       // Mapel yang belum dinilai satu pun murid dianggap tidak diajarkan semester itu, supaya rapor tidak berisi baris kosong.
-      const ada = info.filter(x => murid.some(m => rpAkhir_(rpRec_(raporState.data.nilaiIntra, m.id, x.m.id, sem), x.tps) !== null));
+      const ada = info.filter(x => murid.some(m => rpIkut_(m, x.m) && rpAkhir_(rpRec_(raporState.data.nilaiIntra, m.id, x.m.id, sem), x.tps, x.m) !== null));
       return ada.length ? ada : info;
     }
 
@@ -580,11 +588,13 @@
       const ns = raporState, s = rpS_(), rm = rpRombel_(), sem = ctx.sem;
       const d = ns.draft[m.id] || {};
 
-      const intra = ctx.info.length ? ctx.info.map((x, i) => {
+      // Daftar mapel PER MURID: hanya mapel yang diikuti murid ini (mis. Pendidikan Agama sesuai agamanya).
+      const infoMurid = ctx.info.filter(x => rpIkut_(m, x.m));
+      const intra = infoMurid.length ? infoMurid.map((x, i) => {
         const rec = rpRec_(ns.data.nilaiIntra, m.id, x.m.id, sem);
-        const na = rpAkhir_(rec, x.tps);
+        const na = rpAkhir_(rec, x.tps, x.m);
         return `<tr><td class="rp-c">${i + 1}</td><td>${esc(x.m.namaKurikuler)}</td><td class="rp-c"><b>${na === null ? '-' : na}</b></td>
-          <td>${esc(rpDesk_(m, rec, x.tps, x.kktp === null ? '' : x.kktp) || '-')}</td></tr>`;
+          <td>${esc(rpDesk_(m, rec, x.tps, x.kktp === null ? '' : x.kktp, x.m) || '-')}</td></tr>`;
       }).join('') : '<tr><td colspan="4" class="rp-c">Belum ada mata pelajaran intrakurikuler.</td></tr>';
 
       const re = rpRec_(ns.data.nilaiEkskul, m.id, '', sem);
@@ -749,7 +759,9 @@
 
     function rpHitung_(m, infoG, infoN) {
       const d = raporState.data;
-      const nilai = (info, sem) => info.map(x => rpAkhir_(rpRec_(d.nilaiIntra, m.id, x.m.id, sem), x.tps));
+      // Hanya mapel yang diikuti murid ini yang dihitung (rata-rata dan jumlah mapel di bawah KKTP).
+      infoG = infoG.filter(x => rpIkut_(m, x.m)); infoN = infoN.filter(x => rpIkut_(m, x.m));
+      const nilai = (info, sem) => info.map(x => rpAkhir_(rpRec_(d.nilaiIntra, m.id, x.m.id, sem), x.tps, x.m));
       const mean = arr => { const a = arr.filter(v => v !== null); return a.length ? a.reduce((x, y) => x + y, 0) / a.length : null; };
       const ng = nilai(infoG, 'Ganjil'), nn = nilai(infoN, 'Genap');
       const rg = mean(ng), rn = mean(nn);

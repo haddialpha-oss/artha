@@ -208,7 +208,7 @@
           </div>
           <div>
             <div>${esc(s.Kabupaten || '....................')}, .......................... 20....</div>
-            <div>Guru Kelas / ${esc(rpSebutan_())} ${esc(rm.namaKelas)}</div><div style="height:55px;"></div>
+            <div>Guru Kelas / ${esc(rpSebutan_(rm))} ${esc(rm.namaKelas)}</div><div style="height:55px;"></div>
             <div><strong><u>${esc(rm.waliKelas || s.NamaGuru || '....................................')}</u></strong></div>
             <div>NIP. ${esc(s.NIP || '-')}</div>
           </div>
@@ -594,19 +594,15 @@
 
     function getKKMapelIntraForRombel(rm) {
       if (!rm) return [];
-      const kelasNorm = normStr_(rm.namaKelas || '');
-      const idNorm = normStr_(rm.id || '');
       const tingkatNorm = normStr_(rm.tingkat || '');
       const faseNorm = normStr_(rm.fase || '');
+      // Mapel berlaku untuk rombel bila FASE dan TINGKAT-nya cocok (yang kosong di salah satu sisi tidak membatasi).
+      // Dulu memakai "tingkat ATAU fase": mapel tingkat XI yang belum punya rombel ikut tampil di kelas XII (mapel dobel).
       return (state.kurikulerItems || []).filter(item => {
         if (normStr_(item.jenis || '') !== 'intrakurikuler') return false;
-        const rombelTerkaitNorm = normStr_(item.rombelTerkait || '');
-        const rombelMatch = !item.rombelTerkait ||
-          rombelTerkaitNorm.indexOf(kelasNorm) !== -1 ||
-          rombelTerkaitNorm.indexOf(idNorm) !== -1;
-        const tingkatMatch = !item.tingkat || normStr_(item.tingkat || '') === tingkatNorm;
-        const faseMatch = !item.fase || normStr_(item.fase || '') === faseNorm;
-        return rombelMatch && (tingkatMatch || faseMatch);
+        const tingkatOk = !item.tingkat || !tingkatNorm || normStr_(item.tingkat) === tingkatNorm;
+        const faseOk = !item.fase || !faseNorm || normStr_(item.fase) === faseNorm;
+        return tingkatOk && faseOk;
       });
     }
 
