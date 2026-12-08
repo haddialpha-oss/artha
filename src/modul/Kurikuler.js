@@ -8,8 +8,19 @@ const KURIKULER_HEADERS_ = [
   'ID', 'Jenis', 'Fase', 'Tingkat', 'NamaKurikuler', 'Kode',
   'GuruMapel', 'AlokasiIntra', 'AlokasiKoku', 'TotalJP', 'KKTP',
   'RombelTerkait', 'Catatan', 'UpdatedAt',
-  'MenitPerJP', 'JPPerMinggu', 'MenitPerPertemuan', 'JPPerPertemuan'
+  'MenitPerJP', 'JPPerMinggu', 'MenitPerPertemuan', 'JPPerPertemuan',
+  'PesertaMode', 'PesertaAgama', 'CaraPenilaian'
 ];
+
+// Peserta mapel: siapa saja murid di kelas yang mengikuti mapel ini.
+//   Semua    = seluruh murid kelas (default)
+//   Agama    = murid dengan agama tertentu (PesertaAgama), mis. Pendidikan Agama Kristen
+//   Tertentu = murid yang dipilih manual per kelas (sheet PesertaMapel)
+// CaraPenilaian: 'TP' (nilai per TP, STS, SAS) | 'NilaiAkhir' (nilai akhir + deskripsi saja) | '' (data lama: ikut setelan Penugasan).
+const PESERTA_MODE_ = ['Semua', 'Agama', 'Tertentu'];
+const AGAMA_DAFTAR_ = ['Islam', 'Kristen', 'Katolik', 'Buddha', 'Hindu', 'Khonghucu', 'Kepercayaan'];
+const CARA_NILAI_ = ['TP', 'NilaiAkhir'];
+const PESERTA_MAPEL_HEADERS_ = ['ID', 'KurikulerID', 'KelasID', 'MuridID', 'UpdatedAt'];
 
 function getKurikulerItemsMapped_(ss, rombelList) {
   const rombels = rombelList || getRombelList();
@@ -65,7 +76,10 @@ function getKurikulerItemsMapped_(ss, rombelList) {
       jpPerPertemuan: jpPertemuan,
       menitPerPertemuan: menitJp * jpPertemuan,
       pertemuanPerMinggu: jpPertemuan > 0 ? jpMinggu / jpPertemuan : 0,
-      menitPerMinggu: menitJp * jpMinggu
+      menitPerMinggu: menitJp * jpMinggu,
+      pesertaMode: PESERTA_MODE_.indexOf(String(r.PesertaMode || '')) !== -1 ? String(r.PesertaMode) : 'Semua',
+      pesertaAgama: AGAMA_DAFTAR_.indexOf(String(r.PesertaAgama || '')) !== -1 ? String(r.PesertaAgama) : '',
+      caraPenilaian: CARA_NILAI_.indexOf(String(r.CaraPenilaian || '')) !== -1 ? String(r.CaraPenilaian) : ''
     };
   });
 }
@@ -87,7 +101,8 @@ function getKurikulerData() {
   return {
     items: getKurikulerItemsMapped_(ss, rombelList),
     masterMapel: getMasterMapelList_(ss),
-    rombelList: rombelList
+    rombelList: rombelList,
+    pesertaList: getPesertaMapelList_(ss)
   };
 }
 
@@ -97,9 +112,23 @@ function kurikulerBaris_(payload, id, tingkat, kode) {
   const koku = Number(payload.alokasiKoku || 0);
   const menitJp = numOr_(payload.menitPerJp, 0);
   const jpPertemuan = numOr_(payload.jpPerPertemuan, 0);
+  const jenis = String(payload.jenis || 'Intrakurikuler').trim();
+
+  // Peserta & cara penilaian hanya bermakna untuk Intrakurikuler.
+  let mode = 'Semua', agama = '', cara = '';
+  if (jenis === 'Intrakurikuler') {
+    const m = String(payload.pesertaMode || 'Semua').trim();
+    mode = PESERTA_MODE_.indexOf(m) !== -1 ? m : 'Semua';
+    if (mode === 'Agama') {
+      agama = String(payload.pesertaAgama || '').trim();
+      if (AGAMA_DAFTAR_.indexOf(agama) === -1) throw new Error('Pilih agama peserta mata pelajaran.');
+    }
+    const c = String(payload.caraPenilaian || '').trim();
+    cara = CARA_NILAI_.indexOf(c) !== -1 ? c : '';
+  }
   return {
     ID: id,
-    Jenis: String(payload.jenis || 'Intrakurikuler').trim(),
+    Jenis: jenis,
     Fase: String(payload.fase || '').trim(),
     Tingkat: String(tingkat || '').trim(),
     NamaKurikuler: String(payload.namaKurikuler || '').trim(),
@@ -115,7 +144,10 @@ function kurikulerBaris_(payload, id, tingkat, kode) {
     MenitPerJP: menitJp,
     JPPerMinggu: numOr_(payload.jpPerMinggu, 0),
     MenitPerPertemuan: menitJp * jpPertemuan,
-    JPPerPertemuan: jpPertemuan
+    JPPerPertemuan: jpPertemuan,
+    PesertaMode: mode,
+    PesertaAgama: agama,
+    CaraPenilaian: cara
   };
 }
 
@@ -166,7 +198,7 @@ function saveKurikuler(payload) {
         throw new Error('Mata pelajaran "' + nama + '" sudah ada untuk tingkat ' + dilewati.join(', ') + '.');
       }
       sh.getRange(sh.getLastRow() + 1, 1, baru.length, headers.length).setValues(baru);
-      return { items: getKurikulerItemsMapped_(ss), masterMapel: getMasterMapelList_(ss), dilewati: dilewati, dibuat: baru.length };
+      return { items: getKurikulerItemsMapped_(ss), masterMapel: getMasterMapelList_(ss), dilewati: dilewati, dibuat: baru.length, pesertaList: getPesertaMapelList_(ss) };
     }
 
     const id = idInput || ('KRK-' + Date.now());
@@ -182,7 +214,8 @@ function saveKurikuler(payload) {
       items: getKurikulerItemsMapped_(ss),
       masterMapel: getMasterMapelList_(ss),
       dilewati: [],
-      dibuat: 1
+      dibuat: 1,
+      pesertaList: getPesertaMapelList_(ss)
     };
   });
 }
@@ -195,7 +228,10 @@ function deleteKurikuler(id) {
     const sh = getOrCreateSheet_(ss, SHEET_NAMES.KURIKULER, headers);
     const row = findRowById_(sh, id);
     if (row > 1) sh.deleteRow(row);
-    return { items: getKurikulerItemsMapped_(ss) };
+    // Bersihkan daftar peserta yang menempel pada mapel ini.
+    const shPes = getOrCreateSheet_(ss, SHEET_NAMES.PESERTA_MAPEL, PESERTA_MAPEL_HEADERS_);
+    replaceRowsByKey_(shPes, PESERTA_MAPEL_HEADERS_.length, r => String(r[1]) === String(id), []);
+    return { items: getKurikulerItemsMapped_(ss), pesertaList: getPesertaMapelList_(ss) };
   });
 }
 
@@ -238,3 +274,96 @@ function deleteMasterMapel(id) {
 }
 
 /* ================= PENGORGANISASIAN & PENJADWALAN ================= */
+
+/* ================= PESERTA MAPEL (mode "Tertentu") ================= */
+
+function getPesertaMapelList_(ss) {
+  return readSheetObjects_(ss, SHEET_NAMES.PESERTA_MAPEL, PESERTA_MAPEL_HEADERS_).map(r => ({
+    kurikulerId: String(r.KurikulerID || ''),
+    kelasId: String(r.KelasID || ''),
+    muridId: String(r.MuridID || '')
+  })).filter(x => x.kurikulerId && x.kelasId && x.muridId);
+}
+
+/** Rombel yang tertaut ke satu item kurikuler (aturan fase/tingkat sama dengan RombelTerkait). */
+function kurikulerRombelTertaut_(item, rombelList) {
+  const f = String(item.fase || '').trim().toLowerCase();
+  const tk = String(item.tingkat || '').trim().toLowerCase();
+  return rombelList.filter(rm => {
+    const rf = String(rm.fase || '').trim().toLowerCase();
+    const rt = String(rm.tingkat || '').trim().toLowerCase();
+    if (f && tk) return rf === f && rt === tk;
+    if (tk) return rt === tk;
+    return rf === f;
+  });
+}
+
+/**
+ * Data untuk jendela "Atur Peserta": rombel tertaut beserta murid aktif dan tanda sudah dipilih.
+ * Rombel dibatasi pada tahun ajaran aktif bila ada; jika tidak ada yang cocok, semua rombel tertaut ditampilkan.
+ */
+function getKalonPesertaMapel(kurikulerId) {
+  ensureSheetsInitialized_();
+  const ss = getSpreadsheet_();
+  const rombelList = getRombelList();
+  const item = getKurikulerItemsMapped_(ss, rombelList).find(x => x.id === String(kurikulerId));
+  if (!item) throw new Error('Mata pelajaran tidak ditemukan.');
+  const taAktif = String(getSettingsMap_(ss).TahunAjaranAktif || '').trim();
+  let kelas = kurikulerRombelTertaut_(item, rombelList);
+  const kelasTA = kelas.filter(r => String(r.tahunAjaran || '').trim() === taAktif);
+  if (taAktif && kelasTA.length > 0) kelas = kelasTA;
+
+  const dipilih = {};
+  getPesertaMapelList_(ss).filter(p => p.kurikulerId === item.id).forEach(p => { dipilih[p.kelasId + '|' + p.muridId] = true; });
+  const murid = getMuridListMapped_(ss, true, rombelList).filter(m => (m.statusMurid || 'Aktif') === 'Aktif');
+
+  return {
+    item: { id: item.id, nama: item.namaKurikuler, fase: item.fase, tingkat: item.tingkat, pesertaMode: item.pesertaMode },
+    kelas: kelas.map(rm => ({
+      id: rm.id, namaKelas: rm.namaKelas, tahunAjaran: rm.tahunAjaran,
+      murid: murid.filter(m => m.kelasId === rm.id)
+        .sort((a, b) => String(a.namaPesertaDidik).localeCompare(String(b.namaPesertaDidik), 'id'))
+        .map(m => ({ id: m.id, nama: m.namaPesertaDidik, agama: m.agama || '', dipilih: !!dipilih[rm.id + '|' + m.id] }))
+    }))
+  };
+}
+
+/** daftar = [{ kelasId, muridIds: [...] }]. Mengganti peserta hanya pada kelas yang dikirim. */
+function savePesertaMapel(kurikulerId, daftar) {
+  return withLock_(() => {
+    ensureSheetsInitialized_();
+    const ss = getSpreadsheet_();
+    const kid = String(kurikulerId || '').trim();
+    const rombelList = getRombelList();
+    if (!getKurikulerItemsMapped_(ss, rombelList).some(x => x.id === kid)) throw new Error('Mata pelajaran tidak ditemukan.');
+
+    const murid = getMuridListMapped_(ss, true, rombelList);
+    const kelasDari = {};
+    murid.forEach(m => { kelasDari[m.id] = m.kelasId; });
+    const kelasValid = {};
+    rombelList.forEach(r => { kelasValid[r.id] = true; });
+
+    const sh = getOrCreateSheet_(ss, SHEET_NAMES.PESERTA_MAPEL, PESERTA_MAPEL_HEADERS_);
+    const now = new Date().toISOString();
+    const stamp = Date.now();
+    const kelasDikirim = {};
+    const baru = [];
+    let n = 0;
+    (Array.isArray(daftar) ? daftar : []).forEach(d => {
+      const kelasId = String((d && d.kelasId) || '').trim();
+      if (!kelasValid[kelasId]) throw new Error('Rombel tidak dikenal.');
+      kelasDikirim[kelasId] = true;
+      const sudah = {};
+      (Array.isArray(d.muridIds) ? d.muridIds : []).forEach(mid => {
+        const id = String(mid || '').trim();
+        if (!id || sudah[id]) return;
+        if (kelasDari[id] !== kelasId) throw new Error('Ada murid yang bukan anggota rombel terpilih.');
+        sudah[id] = true;
+        n += 1;
+        baru.push(['PSM-' + stamp + '-' + n, kid, kelasId, id, now]);
+      });
+    });
+    replaceRowsByKey_(sh, PESERTA_MAPEL_HEADERS_.length, r => String(r[1]) === kid && kelasDikirim[String(r[2])], baru);
+    return { pesertaList: getPesertaMapelList_(ss) };
+  });
+}

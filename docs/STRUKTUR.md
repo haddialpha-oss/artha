@@ -35,6 +35,7 @@ jadi fungsi bisa saling memanggil lintas file. Frontend dirakit dari potongan HT
 ## Frontend (`src/Index.html` + `src/html/`)
 - `Index.html`: kerangka halaman (sidebar, area konten, modal) + daftar `include`.
 - `html/css/style.html`: seluruh CSS.
+- `html/js/peserta-mapel.html`: aturan "siapa peserta mapel" (agama, murid tertentu). Dipakai Data Kurikuler; Penilaian dan Rapor menyusul.
 - `html/js/elemen-cp.html` + `analisis-cp.html`: Perencanaan Pembelajaran (berbagi `cpState`).
 - `html/js/*.html`: satu file per modul. `00-inti` = modal, state, MENU, router, onboarding.
   Urutan `include` di `Index.html` = urutan eksekusi, jangan diubah sembarangan.
@@ -63,5 +64,5 @@ Warna hijau/merah/kuning yang tersisa sengaja dipertahankan karena bermakna stat
 npm install
 npm test
 ```
-`tests/backend.test.js` dan `tests/kurikuler.test.js` menguji logika backend dengan sheet tiruan. `tests/frontend.test.js` dan `tests/kurikuler-form.test.js` menguji tampilan dengan jsdom.
+`tests/backend.test.js`, `tests/kurikuler.test.js`, dan `tests/peserta.test.js` menguji logika backend dengan sheet tiruan. `tests/frontend.test.js` dan `tests/kurikuler-form.test.js` menguji tampilan dengan jsdom.
 Jalankan sebelum `clasp push` setiap kali mengubah modul.

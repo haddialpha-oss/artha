@@ -209,6 +209,21 @@
     </div>
   </div>
 
+  <!-- Modal Atur Peserta Mapel -->
+  <div class="modal-backdrop" id="modalPeserta">
+    <div class="modal-content" style="max-width:720px;">
+      <div class="modal-header">
+        <h3 id="modalPesertaTitle">Atur Peserta Mata Pelajaran</h3>
+        <button class="modal-close" type="button" onclick="closeModalPeserta()"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
+      </div>
+      <div class="modal-body" id="pesertaBody"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-white" onclick="closeModalPeserta()">Batal</button>
+        <button type="button" class="btn btn-slate" id="btnSimpanPeserta" onclick="simpanPeserta()">Simpan Peserta</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal Kelola Database Mata Pelajaran -->
   <div class="modal-backdrop" id="modalMasterMapel">
     <div class="modal-content">
@@ -580,6 +595,7 @@
 <?!= include('html/js/pembimbingan'); ?>
 <?!= include('html/js/dashboard'); ?>
 <?!= include('html/js/murid'); ?>
+<?!= include('html/js/peserta-mapel'); ?>
 <?!= include('html/js/kurikuler'); ?>
 <?!= include('html/js/elemen-cp'); ?>
 <?!= include('html/js/analisis-cp'); ?>

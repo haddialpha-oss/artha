@@ -53,6 +53,26 @@ Aturan: versi ANGULA dipertahankan sebagai induk, kelebihan versi ARUNDA digabun
 - Urutan mapel di pemilih Perencanaan = urutan input di Data Kurikuler, dikelompokkan per fase.
 - Tab Intrakurikuler di Kelengkapan Kurikuler dipertahankan sementara. Rencana: (1) tetap, (2) tombol "Ambil TP dari Analisis" setelah 3.3, (3) TP per semester otomatis dari Promes setelah 3.4. Input manual tetap ada sebagai cadangan.
 
+## 6c. Peserta mapel dan cara penilaian (keputusan hasil diskusi)
+Masalah: dalam satu kelas, sebagian mapel hanya diikuti sebagian murid (contoh: Pendidikan Agama per agama,
+mapel pilihan, program SLB). Dua pengaturan independen pada tiap mapel Intrakurikuler:
+
+| Isian (kolom Kurikuler) | Nilai | Arti |
+|---|---|---|
+| `PesertaMode` | `Semua` (default) | seluruh murid kelas |
+| | `Agama` + `PesertaAgama` | murid beragama itu (Islam, Kristen, Katolik, Buddha, Hindu, Khonghucu, Kepercayaan) |
+| | `Tertentu` | murid yang dicentang per rombel, disimpan di sheet `PesertaMapel` (KurikulerID, KelasID, MuridID) |
+| `CaraPenilaian` | `TP` | nilai harian per TP, STS, SAS (kolom NilaiTPJson, STS, SAS, DeskripsiTP) |
+| | `NilaiAkhir` | nilai akhir + deskripsi saja (kolom NilaiMapel, DeskripsiMapel), untuk mapel yang nilainya dari guru lain |
+| | kosong | data lama: mengikuti setelan Penugasan di Profil (Wali Kelas = NilaiAkhir, selainnya = TP) |
+
+- Mapel agama di katalog otomatis berpeserta murid agamanya (tebakan dari nama, bisa diubah).
+- `Tertentu` disimpan per rombel (bukan di baris Kurikuler) karena Kurikuler berlaku lintas tahun ajaran sedangkan rombel per tahun.
+- Satu fungsi inti `muridPesertaMapel_(item, muridList, pesertaList)` (html/js/peserta-mapel.html) dipakai semua modul.
+- Skenario: PAI diajar sendiri (Agama Islam, TP) | PAK nilai dari guru lain (Agama Kristen, NilaiAkhir) | PAK dibuat sendiri (Agama Kristen, TP).
+- Tahap berikutnya (3.2d): Penilaian dan Rapor memakai fungsi ini dan mode per mapel; sebutan "Wali Kelas / Guru Kelas / Guru Mapel"
+  ditentukan per rombel (bukan Profil); peringatan murid tanpa agama atau agama tanpa mapel.
+
 ## 7. Urutan kerja
 - 3.1 Fondasi data: Settings, MasterMapel, kolom baru Kurikuler, helper fase, kerangka menu.
 - 3.2 Elemen dan CP, Analisis CP-TP-ATP

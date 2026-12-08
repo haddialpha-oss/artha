@@ -1,0 +1,56 @@
+<script>
+    /* ================= PESERTA MAPEL ================= */
+    /* Satu sumber kebenaran untuk "siapa murid yang mengikuti mapel ini". Dipakai Data Kurikuler,
+       dan (tahap berikutnya) Penilaian, Rapor, serta Presensi mapel. */
+    const AGAMA_LIST_ = ['Islam', 'Kristen', 'Katolik', 'Buddha', 'Hindu', 'Khonghucu', 'Kepercayaan'];
+
+    /** Seragamkan penulisan agama (termasuk ejaan lain dari Dapodik) ke salah satu AGAMA_LIST_; '' bila tak dikenal. */
+    function agamaKanon_(v) {
+      const s = String(v == null ? '' : v).toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
+      if (!s) return '';
+      if (/^islam/.test(s)) return 'Islam';
+      if (/katolik|katholik|katulik/.test(s)) return 'Katolik';   // dicek sebelum "kristen" karena ada "Kristen Katolik"
+      if (/kristen|protestan/.test(s)) return 'Kristen';
+      if (/budd?ha/.test(s)) return 'Buddha';
+      if (/hindu/.test(s)) return 'Hindu';
+      if (/kh?ong\s?hu\s?cu/.test(s)) return 'Khonghucu';
+      if (/kepercayaan/.test(s)) return 'Kepercayaan';
+      return '';
+    }
+
+    /** Tebak agama peserta dari nama mapel, mis. "Pendidikan Agama Kristen dan Budi Pekerti" -> 'Kristen'. '' bila bukan mapel agama. */
+    function agamaDariNamaMapel_(nama) {
+      const s = String(nama || '').toLowerCase();
+      const m = s.match(/agama\s+(islam|kristen|katolik|katholik|hindu|budd?ha|kh?ong\s?hu\s?cu)/);
+      if (m) return agamaKanon_(m[1]);
+      if (/kepercayaan\s+terhadap\s+tuhan/.test(s)) return 'Kepercayaan';
+      return '';
+    }
+
+    /**
+     * Murid (dari muridList) yang mengikuti mapel `item`.
+     * pesertaList = [{kurikulerId, kelasId, muridId}] dipakai bila mode "Tertentu".
+     */
+    function muridPesertaMapel_(item, muridList, pesertaList) {
+      const list = muridList || [];
+      const mode = (item && item.pesertaMode) || 'Semua';
+      if (mode === 'Agama') return list.filter(m => agamaKanon_(m.agama) === item.pesertaAgama);
+      if (mode === 'Tertentu') {
+        const set = {};
+        (pesertaList || []).forEach(p => { if (p.kurikulerId === item.id) set[p.kelasId + '|' + p.muridId] = true; });
+        return list.filter(m => set[m.kelasId + '|' + m.id]);
+      }
+      return list.slice();
+    }
+
+    /** Teks ringkas untuk kolom Peserta di Data Kurikuler. */
+    function pesertaRingkas_(item, pesertaList) {
+      const mode = (item && item.pesertaMode) || 'Semua';
+      if (mode === 'Agama') return { tipe: 'agama', teks: 'Murid ' + item.pesertaAgama };
+      if (mode === 'Tertentu') {
+        const n = (pesertaList || []).filter(p => p.kurikulerId === item.id).length;
+        return { tipe: 'tertentu', teks: n > 0 ? n + ' murid terpilih' : 'Belum dipilih', n: n };
+      }
+      return { tipe: 'semua', teks: 'Semua murid', n: 0 };
+    }
+</script>
