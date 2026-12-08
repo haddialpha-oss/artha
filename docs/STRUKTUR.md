@@ -63,5 +63,5 @@ Warna hijau/merah/kuning yang tersisa sengaja dipertahankan karena bermakna stat
 npm install
 npm test
 ```
-`tests/backend.test.js` menguji logika backend dengan sheet tiruan. `tests/frontend.test.js` menguji tampilan dengan jsdom.
+`tests/backend.test.js` dan `tests/kurikuler.test.js` menguji logika backend dengan sheet tiruan. `tests/frontend.test.js` dan `tests/kurikuler-form.test.js` menguji tampilan dengan jsdom.
 Jalankan sebelum `clasp push` setiap kali mengubah modul.

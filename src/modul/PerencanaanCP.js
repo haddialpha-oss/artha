@@ -10,7 +10,7 @@ function cpCocok_(row, mapel, fase) {
   return eqNorm_(row.NamaMapel, mapel) && faseKode_(row.Fase) === faseKode_(fase);
 }
 
-/** Daftar (mapel, fase) yang bisa direncanakan = mapel Intrakurikuler di Data Kurikuler. */
+/** Daftar (mapel, fase) yang bisa direncanakan = mapel Intrakurikuler di Data Kurikuler, sesuai urutan input. */
 function getDaftarMapelPerencanaan() {
   ensureSheetsInitialized_();
   const items = getKurikulerItemsMapped_(getSpreadsheet_());
@@ -29,7 +29,9 @@ function getDaftarMapelPerencanaan() {
     const t = String(it.tingkat || '').trim();
     if (t && idx[key].tingkat.indexOf(t) === -1) idx[key].tingkat.push(t);
   });
-  out.sort((a, b) => a.fase.localeCompare(b.fase) || a.mapel.localeCompare(b.mapel));
+  // Urutan = urutan guru menginput di Data Kurikuler (urutan baris), dikelompokkan per fase A-F.
+  // sort() pada JS stabil, jadi urutan input dalam satu fase tetap terjaga.
+  out.sort((a, b) => a.fase.localeCompare(b.fase));
   return out;
 }
 

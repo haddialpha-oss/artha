@@ -19,7 +19,7 @@ Status: usulan, menunggu persetujuan. Simpan di `docs/DESAIN-DATA.md`.
 | Format fase | `Fase A` | `A` | Standar `Fase A`. Helper `faseKode_()` menyeragamkan keduanya. |
 | Murid | `Murid` (ID, KelasID, 30 kolom) | `Data_Murid` (kunci nama rombel + nama) | Pakai `Murid`. Kolom kebutuhan khusus sudah ada (`JenisKebutuhanKhusus`). |
 | Katalog mapel | `MasterMapel` (ID, NamaMapel, Kategori, Sumber) | `Database_Mapel` (+/- 100 nama, Default/Custom) | Gabung ke `MasterMapel`. Nama dari ARUNDA yang belum ada ditambahkan. Kategori: Standar, SLB, Keterampilan, Muatan lokal, Custom. |
-| Mapel yang diajar | `Kurikuler` (Jenis Intrakurikuler, Fase, Tingkat, JP) | `Data_Mapel` (mapel, fase, menit/JP, JP/minggu, menit/pertemuan) | Pakai `Kurikuler`. Tambah kolom baru `MenitPerJP`, `JPPerMinggu`, `MenitPerPertemuan`. Kolom lama tidak disentuh. |
+| Mapel yang diajar | `Kurikuler` (Jenis Intrakurikuler, Fase, Tingkat, JP) | `Data_Mapel` (mapel, fase, menit/JP, JP/minggu, menit/pertemuan) | Pakai `Kurikuler`. Satu baris per **mapel + tingkat**. Saat menambah mapel, guru mencentang beberapa tingkat sekaligus dan sistem membuat satu baris per tingkat (yang sudah ada dilewati). Kolom baru: `MenitPerJP` (saran otomatis: Fase A-C 35, D 40, E-F 45), `JPPerMinggu`, `JPPerPertemuan`. `MenitPerPertemuan` = MenitPerJP x JPPerPertemuan (dihitung otomatis). Pertemuan per minggu = JPPerMinggu / JPPerPertemuan. |
 
 ## 3. Data perencanaan (kunci: NamaMapel + Fase)
 Dipindahkan dari ARUNDA hampir apa adanya, dengan nama sheet berawalan modul:
@@ -46,6 +46,12 @@ Aturan: versi ANGULA dipertahankan sebagai induk, kelebihan versi ARUNDA digabun
 - **PERENCANAAN PEMBELAJARAN:** Elemen dan CP, Analisis CP-TP-ATP, ATP (tabel dan grafis), Prota, Promes, KKTP, RPM.
 - **PEMBELAJARAN MAPEL:** Presensi Mapel, Jurnal Mengajar, Penilaian Mapel.
 - **SLB (opsional):** Asesmen, Indikator TP, Kesiapan Fase, RPM SLB, PPI.
+
+## 6b. Keputusan desain (hasil diskusi)
+- Tingkat: kotak centang saat tambah (satu baris per tingkat); saat edit tetap satu tingkat.
+- Analisis CP-TP-ATP tetap per (mapel, fase); kolom Kelas pada TP memilih tingkatnya.
+- Urutan mapel di pemilih Perencanaan = urutan input di Data Kurikuler, dikelompokkan per fase.
+- Tab Intrakurikuler di Kelengkapan Kurikuler dipertahankan sementara. Rencana: (1) tetap, (2) tombol "Ambil TP dari Analisis" setelah 3.3, (3) TP per semester otomatis dari Promes setelah 3.4. Input manual tetap ada sebagai cadangan.
 
 ## 7. Urutan kerja
 - 3.1 Fondasi data: Settings, MasterMapel, kolom baru Kurikuler, helper fase, kerangka menu.

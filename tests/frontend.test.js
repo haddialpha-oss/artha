@@ -90,6 +90,12 @@ const type=(el,v)=>{el.value=v;el.dispatchEvent(new w.Event('input',{bubbles:tru
  // daftar mapel kosong
  server.getDaftarMapelPerencanaan=()=>[];w.renderAnalisisCP();await sleep();
  t('tanpa mapel Intrakurikuler: ada arahan ke Data Kurikuler',/Data Kurikuler/.test($('#cpIsi').textContent));
+ // urutan & pengelompokan pemilih mapel
+ server.getDaftarMapelPerencanaan=()=>[{mapel:'Bahasa Indonesia',fase:'Fase C',tingkat:['V']},{mapel:'Agama',fase:'Fase C',tingkat:['V']},{mapel:'Matematika',fase:'Fase D',tingkat:['VII']}];
+ w.renderElemenCP();await sleep();
+ const grup=$$('#cpPilih optgroup');
+ t('pemilih mapel: dikelompokkan per fase (2 grup)',grup.length===2&&grup[0].label==='Fase C'&&grup[1].label==='Fase D');
+ t('pemilih mapel: urutan = urutan input, bukan abjad',Array.from(grup[0].querySelectorAll('option')).map(o=>o.textContent).join()==='Bahasa Indonesia,Agama');
  // XSS
  S().daftar=[{mapel:'Mat<script>',fase:'Fase C',tingkat:[]}];
  t('nama mapel di-escape',!/<script>/.test(w.cpSelectorHtml_('x')));

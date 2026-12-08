@@ -43,7 +43,11 @@
           <div style="margin-top:14px;"><button type="button" class="btn btn-primary" onclick="selectMenu('data-kurikuler')">Buka Data Kurikuler</button></div>
         </div>`;
       }
-      const opts = d.map(m => `<option value="${esc(cpKunci_(m))}" ${cpKunci_(m) === cpState.kunci ? 'selected' : ''}>${esc(m.mapel)} &mdash; ${esc(m.fase)}</option>`).join('');
+      // Urutan dari server = urutan input di Data Kurikuler; dikelompokkan per fase.
+      const fases = [];
+      d.forEach(m => { if (fases.indexOf(m.fase) === -1) fases.push(m.fase); });
+      const opts = fases.map(f => `<optgroup label="${esc(f)}">` + d.filter(m => m.fase === f).map(m =>
+        `<option value="${esc(cpKunci_(m))}" ${cpKunci_(m) === cpState.kunci ? 'selected' : ''}>${esc(m.mapel)}</option>`).join('') + '</optgroup>').join('');
       return `<div class="card cp-selector">
         <label class="cp-label" for="cpPilih">Mata Pelajaran</label>
         <select id="cpPilih" class="form-input" onchange="cpGantiPilihan_(${muatFn})">

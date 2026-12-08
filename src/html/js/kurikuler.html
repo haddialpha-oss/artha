@@ -300,12 +300,7 @@
               <option value="Fase F">Fase F</option>
             </select>
           </div>
-          <div class="form-group">
-            <label class="form-label">Tingkat</label>
-            <select id="krkTingkat" class="form-input" onchange="onKrkTingkatChange()" disabled required>
-              <option value="">- Pilih Fase Dulu -</option>
-            </select>
-          </div>
+          ${krkTingkatFieldHtml_(Boolean(existing))}
 
           <div class="form-group full">
             <label class="form-label">
@@ -317,7 +312,8 @@
 
           <div class="form-group">
             <label class="form-label">Kode Mapel (Otomatis / Bisa Diedit)</label>
-            <input type="text" id="krkKode" class="form-input" placeholder="Otomatis..." oninput="state.krkManualKode = true">
+            <input type="text" id="krkKode" class="form-input" placeholder="Otomatis..." oninput="state.krkManualKode = true; krkIsiHintKode_()">
+            <div id="krkKodeHint" class="krk-hint"></div>
           </div>
           <div class="form-group">
             <label class="form-label">Nama Guru Mapel</label>
@@ -343,15 +339,18 @@
           </div>
           <div class="form-group">
             <label class="form-label">Menit per JP</label>
-            <input type="number" min="0" id="krkMenitJp" class="form-input" value="0" placeholder="Contoh: 35">
+            <input type="number" min="0" id="krkMenitJp" class="form-input" value="0" placeholder="Contoh: 35" oninput="this.dataset.auto = ''; calcKrkWaktu()">
           </div>
           <div class="form-group">
             <label class="form-label">JP per Minggu</label>
-            <input type="number" min="0" id="krkJpMinggu" class="form-input" value="0" placeholder="Contoh: 4">
+            <input type="number" min="0" id="krkJpMinggu" class="form-input" value="0" placeholder="Contoh: 4" oninput="calcKrkWaktu()">
           </div>
           <div class="form-group">
-            <label class="form-label">Menit per Pertemuan</label>
-            <input type="number" min="0" id="krkMenitPertemuan" class="form-input" value="0" placeholder="Contoh: 70">
+            <label class="form-label">JP per Pertemuan</label>
+            <input type="number" min="0" id="krkJpPertemuan" class="form-input" value="0" placeholder="Contoh: 2" oninput="calcKrkWaktu()">
+          </div>
+          <div class="form-group full">
+            <div id="krkWaktuInfo" class="krk-hint" style="font-size:12.5px;"></div>
           </div>
 
           <div class="form-group full">
@@ -373,10 +372,12 @@
           document.getElementById('krkKKTP').value = existing.kktp || '';
           document.getElementById('krkMenitJp').value = existing.menitPerJp || 0;
           document.getElementById('krkJpMinggu').value = existing.jpPerMinggu || 0;
-          document.getElementById('krkMenitPertemuan').value = existing.menitPerPertemuan || 0;
+          document.getElementById('krkJpPertemuan').value = existing.jpPerPertemuan || 0;
         } else {
           document.getElementById('krkGuru').value = defaultGuru;
         }
+        calcKrkWaktu();
+        krkIsiHintKode_();
         updateKrkRombelPreview();
 
       } else if (jenis === 'Kokurikuler') {
@@ -462,15 +463,96 @@
       document.getElementById('modalKurikuler').classList.remove('show');
     }
 
+    /** Kolom Tingkat: saat TAMBAH = kotak centang (satu baris per tingkat); saat EDIT = pilihan tunggal. */
+    function krkTingkatFieldHtml_(isEdit) {
+      if (isEdit) {
+        return `<div class="form-group">
+            <label class="form-label">Tingkat</label>
+            <select id="krkTingkat" class="form-input" onchange="onKrkTingkatChange()" disabled required>
+              <option value="">- Pilih Fase Dulu -</option>
+            </select>
+          </div>`;
+      }
+      return `<div class="form-group">
+            <label class="form-label">Tingkat <span style="font-weight:400; color:var(--text-muted);">(centang satu atau lebih)</span></label>
+            <div id="krkTingkatBox" class="krk-tingkat-box"><span class="krk-tingkat-kosong">- Pilih Fase Dulu -</span></div>
+            <div class="krk-hint">Satu baris dibuat untuk tiap tingkat yang dicentang. JP dan KKTP tiap tingkat bisa disesuaikan lewat Edit.</div>
+          </div>`;
+    }
+
+    function renderKrkTingkatChecks_() {
+      const box = document.getElementById('krkTingkatBox');
+      const faseEl = document.getElementById('krkFase');
+      if (!box || !faseEl) return;
+      const list = TINGKAT_BY_FASE[faseEl.value] || [];
+      box.innerHTML = list.length === 0
+        ? '<span class="krk-tingkat-kosong">- Pilih Fase Dulu -</span>'
+        : list.map(tk => `<label class="krk-tingkat-item"><input type="checkbox" value="${esc(tk)}" checked onchange="onKrkTingkatChange()"> Kelas ${esc(tk)}</label>`).join('');
+    }
+
+    /** Tingkat yang dipilih: [satu] pada mode edit/kokurikuler, atau semua yang dicentang pada mode tambah. */
+    function krkTingkatTerpilih_() {
+      const sel = document.getElementById('krkTingkat');
+      if (sel) return sel.value ? [sel.value] : [];
+      return Array.from(document.querySelectorAll('#krkTingkatBox input[type="checkbox"]:checked')).map(x => x.value);
+    }
+
+    /** Saran menit per JP menurut fase: A-C (SD) 35, D (SMP) 40, E-F (SMA/SMK) 45. Hanya saran, bisa diubah. */
+    function krkMenitSaran_(fase) {
+      return ({ 'Fase A': 35, 'Fase B': 35, 'Fase C': 35, 'Fase D': 40, 'Fase E': 45, 'Fase F': 45 })[fase] || 0;
+    }
+
+    function krkIsiMenitSaran_() {
+      const el = document.getElementById('krkMenitJp');
+      const faseEl = document.getElementById('krkFase');
+      if (!el || !faseEl || document.getElementById('krkId').value) return; // hanya saat tambah
+      const saran = krkMenitSaran_(faseEl.value);
+      if (saran && (el.dataset.auto === '1' || Number(el.value) === 0)) {
+        el.value = saran;
+        el.dataset.auto = '1';
+      }
+      calcKrkWaktu();
+    }
+
+    function krkIsiHintKode_() {
+      const hint = document.getElementById('krkKodeHint');
+      if (!hint) return;
+      const kode = (document.getElementById('krkKode') || {}).value || '';
+      const banyak = document.getElementById('krkTingkatBox');
+      if (!banyak || !kode.trim()) { hint.textContent = ''; return; }
+      const list = krkTingkatTerpilih_();
+      hint.textContent = list.length ? 'Kode akhir: ' + list.map(tk => kode.trim() + '-' + tk.replace(/[^A-Za-z0-9]/g, '').toUpperCase()).join(', ') : '';
+    }
+
+    function calcKrkWaktu() {
+      const el = document.getElementById('krkWaktuInfo');
+      if (!el) return;
+      const g = id => Number((document.getElementById(id) || {}).value) || 0;
+      const menit = g('krkMenitJp'), jpMgg = g('krkJpMinggu'), jpPrt = g('krkJpPertemuan');
+      const bagian = ['Menit per minggu: <b>' + (menit * jpMgg) + '</b>'];
+      let peringatan = '';
+      if (jpPrt > 0) {
+        bagian.push('Menit per pertemuan: <b>' + (menit * jpPrt) + '</b>');
+        const pm = jpMgg / jpPrt;
+        bagian.push('Pertemuan per minggu: <b>' + (Number.isInteger(pm) ? pm : pm.toFixed(1)) + '</b>');
+        if (jpMgg > 0 && !Number.isInteger(pm)) peringatan = ' <span style="color:var(--peach-text);">JP per minggu tidak habis dibagi JP per pertemuan.</span>';
+      }
+      el.innerHTML = bagian.join(' &bull; ') + peringatan;
+    }
+
     function onKrkFaseChange() {
-      updateTingkatOptions('krkFase', 'krkTingkat');
+      if (document.getElementById('krkTingkat')) updateTingkatOptions('krkFase', 'krkTingkat');
+      else renderKrkTingkatChecks_();
+      krkIsiMenitSaran_();
       updateKrkRombelPreview();
       if (!state.krkManualKode) generateKrkKodePreview();
+      krkIsiHintKode_();
     }
 
     function onKrkTingkatChange() {
       updateKrkRombelPreview();
       if (!state.krkManualKode) generateKrkKodePreview();
+      krkIsiHintKode_();
     }
 
     function onKrkNamaInput() {
@@ -484,7 +566,7 @@
       if (!kodeEl || !namaEl) return;
 
       const nama = namaEl.value.trim();
-      if (!nama) { kodeEl.value = ''; return; }
+      if (!nama) { kodeEl.value = ''; krkIsiHintKode_(); return; }
 
       const clean = nama.replace(/[^\w\s]/g, ' ').trim().toUpperCase();
       const stopWords = new Set(['DAN', 'ATAU', 'YANG', 'DI', 'KE', 'DARI', 'UNTUK', 'KELOMPOK', 'MATA', 'PELAJARAN']);
@@ -496,6 +578,7 @@
       base = (base || 'MAP').replace(/[^A-Z0-9]/g, '').slice(0, 5);
       const t = tingkatEl && tingkatEl.value ? '-' + tingkatEl.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase() : '';
       kodeEl.value = base + t;
+      krkIsiHintKode_();
     }
 
     function calcKrkTotalJP() {
@@ -509,12 +592,12 @@
     function updateKrkRombelPreview() {
       const box = document.getElementById('krkRombelPreview');
       const faseEl = document.getElementById('krkFase');
-      const tingkatEl = document.getElementById('krkTingkat');
-      if (!box || !faseEl || !tingkatEl) return;
+      const adaTingkat = document.getElementById('krkTingkat') || document.getElementById('krkTingkatBox');
+      if (!box || !faseEl || !adaTingkat) return;
 
       const fNorm = faseEl.value.trim().toLowerCase();
-      const tNorm = tingkatEl.value.trim().toLowerCase();
-      if (!fNorm && !tNorm) {
+      const tList = krkTingkatTerpilih_().map(x => x.trim().toLowerCase());
+      if (!fNorm && tList.length === 0) {
         box.textContent = 'Pilih Fase & Tingkat untuk melihat rombel terkait...';
         return;
       }
@@ -523,8 +606,8 @@
         .filter(rm => {
           const rf = String(rm.fase || '').trim().toLowerCase();
           const rt = String(rm.tingkat || '').trim().toLowerCase();
-          if (fNorm && tNorm) return rf === fNorm && rt === tNorm;
-          if (tNorm) return rt === tNorm;
+          if (fNorm && tList.length) return rf === fNorm && tList.indexOf(rt) !== -1;
+          if (tList.length) return tList.indexOf(rt) !== -1;
           return rf === fNorm;
         })
         .map(rm => `${rm.namaKelas} (${rm.tahunAjaran})`);
@@ -537,11 +620,15 @@
     document.getElementById('formKurikuler').addEventListener('submit', e => {
       e.preventDefault();
       const jenis = document.getElementById('krkJenis').value;
+      const modeBanyak = Boolean(document.getElementById('krkTingkatBox')) && !document.getElementById('krkId').value;
+      const tingkatList = modeBanyak ? krkTingkatTerpilih_() : [];
+      if (modeBanyak && tingkatList.length === 0) { toast('Centang minimal satu tingkat.'); return; }
       const payload = {
         id: document.getElementById('krkId').value,
         jenis: jenis,
         fase: document.getElementById('krkFase') ? document.getElementById('krkFase').value : '',
         tingkat: document.getElementById('krkTingkat') ? document.getElementById('krkTingkat').value : '',
+        tingkatList: tingkatList,
         namaKurikuler: document.getElementById('krkNama') ? document.getElementById('krkNama').value : '',
         kode: document.getElementById('krkKode') ? document.getElementById('krkKode').value : '',
         guruMapel: document.getElementById('krkGuru') ? document.getElementById('krkGuru').value : '',
@@ -550,7 +637,7 @@
         kktp: document.getElementById('krkKKTP') ? document.getElementById('krkKKTP').value : '',
         menitPerJp: document.getElementById('krkMenitJp') ? Number(document.getElementById('krkMenitJp').value || 0) : 0,
         jpPerMinggu: document.getElementById('krkJpMinggu') ? Number(document.getElementById('krkJpMinggu').value || 0) : 0,
-        menitPerPertemuan: document.getElementById('krkMenitPertemuan') ? Number(document.getElementById('krkMenitPertemuan').value || 0) : 0,
+        jpPerPertemuan: document.getElementById('krkJpPertemuan') ? Number(document.getElementById('krkJpPertemuan').value || 0) : 0,
         catatan: document.getElementById('krkCatatan') ? document.getElementById('krkCatatan').value : ''
       };
 
@@ -566,7 +653,10 @@
             state.dashboard.counts.kurikuler = state.kurikulerItems.length;
             renderMenu();
           }
-          toast('Data kurikuler berhasil disimpan.');
+          let pesan = 'Data kurikuler berhasil disimpan.';
+          if (res && res.dibuat > 1) pesan = res.dibuat + ' baris dibuat (satu per tingkat).';
+          if (res && res.dilewati && res.dilewati.length) pesan += ' Dilewati karena sudah ada: ' + res.dilewati.join(', ') + '.';
+          toast(pesan);
           btn.innerHTML = orig; btn.disabled = false;
           closeModalKurikuler();
           renderKurikulerWorkspace();
