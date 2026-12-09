@@ -157,3 +157,65 @@ function saveAnalisisCP(mapel, fase, groups) {
     return { count: baru.length, data: getAnalisisCP(m, f) };
   });
 }
+
+/* ================= ATP (ALUR TUJUAN PEMBELAJARAN) ================= */
+
+const ATP_TINGKAT_URUT_ = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+
+/**
+ * Susun dokumen ATP dari hasil gabungan analisis (elemen + TP). Murni (tanpa akses sheet).
+ * - Elemen tanpa TP, dan TP tanpa teks, tidak dimuat.
+ * - Elemen diurutkan menurut No Urut TP terkecilnya, lalu dinomori ulang 1..n; kode TP = "noElemen.noTPdalamElemen".
+ * - TP yang BELUM diberi No Urut tidak masuk alur (ATP) dan dilaporkan di `belumUrut`
+ *   (ARUNDA menganggapnya nomor 0 sehingga tanpa sadar tampil paling awal).
+ */
+function atpSusun_(elemenList) {
+  const els = (Array.isArray(elemenList) ? elemenList : []).map(e => ({
+    elemen: String(e.elemen || ''), cp: String(e.cp || ''),
+    tpList: (Array.isArray(e.tpList) ? e.tpList : [])
+      .filter(t => String(t.tp || '').trim())
+      .map((t, i) => {
+        const u = parseInt(t.noUrutTP, 10);
+        return { tp: String(t.tp).trim(), lingkupMateri: String(t.lingkupMateri || '').trim(),
+                 noUrutTP: Number.isInteger(u) && u > 0 ? u : 0, tingkat: String(t.tingkat || '').trim(), _i: i };
+      })
+  })).filter(e => e.tpList.length > 0);
+
+  els.forEach(e => {
+    e.tpList.sort((a, b) => (a.noUrutTP || 1e9) - (b.noUrutTP || 1e9) || a._i - b._i);
+    e.tpList.forEach((t, i) => { t.noTpDalamElemen = i + 1; delete t._i; });
+    const bernomor = e.tpList.filter(t => t.noUrutTP > 0).map(t => t.noUrutTP);
+    e.minUrut = bernomor.length ? Math.min.apply(null, bernomor) : 1e9;
+  });
+  els.sort((a, b) => a.minUrut - b.minUrut);          // sort stabil: yang belum bernomor tetap urut input
+  els.forEach((e, i) => {
+    e.noEl = i + 1;
+    e.tpList.forEach(t => { t.noEl = e.noEl; t.elemen = e.elemen; t.cp = e.cp; t.kode = e.noEl + '.' + t.noTpDalamElemen; });
+    delete e.minUrut;
+  });
+
+  const tpList = [];
+  els.forEach(e => e.tpList.forEach(t => tpList.push(t)));
+  const atpList = tpList.filter(t => t.noUrutTP > 0).sort((a, b) => a.noUrutTP - b.noUrutTP);
+  const belumUrut = tpList.filter(t => t.noUrutTP === 0);
+  const tingkatSet = {};
+  tpList.forEach(t => { if (t.tingkat) tingkatSet[t.tingkat] = true; });
+  const tingkatList = Object.keys(tingkatSet).sort((a, b) => {
+    const ia = ATP_TINGKAT_URUT_.indexOf(a), ib = ATP_TINGKAT_URUT_.indexOf(b);
+    return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib) || a.localeCompare(b);
+  });
+  return { elemenList: els, tpList: tpList, atpList: atpList, belumUrut: belumUrut,
+           totalElemen: els.length, totalTP: tpList.length, tingkatList: tingkatList };
+}
+
+/** Data dokumen ATP (tabel dan grafis memakai data yang sama). */
+function getATPDokumen(mapel, fase) {
+  ensureSheetsInitialized_();
+  const g = getAnalisisCP(mapel, fase);
+  const doc = atpSusun_(g.elemen);
+  doc.mapel = String(mapel || '');
+  doc.fase = faseKode_(fase);
+  doc.adaElemen = g.elemen.length > 0;
+  doc.yatimTP = g.yatim.reduce((a, e) => a + e.tpList.length, 0);   // TP milik elemen yang sudah tidak ada: tidak dimuat
+  return doc;
+}

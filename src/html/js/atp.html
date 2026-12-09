@@ -1,0 +1,170 @@
+<script>
+    /* ================= PERENCANAAN: ATP (INFO TABEL & INFO GRAFIS) ================= */
+    /* Memakai cpState dan pemilih mapel dari elemen-cp.html. Datanya dari Analisis CP-TP-ATP. */
+    const atpState = { mode: 'tabel', doc: null };
+    const ATP_WARNA_ = ['#5B52B0', '#0f766e', '#c2410c', '#be185d', '#1d4ed8', '#4d7c0f', '#a16207', '#7c3aed', '#b91c1c', '#0e7490'];
+    const ATP_BULAN_ = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+    function atpTanggal_(ymd) {
+      const m = String(ymd || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+      return m ? Number(m[3]) + ' ' + ATP_BULAN_[Number(m[2]) - 1] + ' ' + m[1] : '';
+    }
+
+    function renderATPTabel() { atpMulai_('tabel'); }
+    function renderATPGrafis() { atpMulai_('grafis'); }
+
+    function atpMulai_(mode) {
+      atpState.mode = mode; atpState.doc = null;
+      cpState.daftar = null; cpState.dirty = false;
+      const tabel = mode === 'tabel';
+      document.getElementById('main').innerHTML = `
+        <div class="page-header no-print">
+          <div class="page-title">
+            <h1>${tabel ? 'ATP (Info Tabel)' : 'ATP (Info Grafis)'}</h1>
+            <div class="page-subtitle">${tabel ? 'Dokumen final analisis CP, TP, dan ATP dalam bentuk tabel, siap dicetak.' : 'Alur tujuan pembelajaran dalam bentuk garis waktu berwarna per elemen, siap dicetak.'}</div>
+          </div>
+          <div class="header-actions">
+            <button type="button" class="btn btn-white" id="atpBtnCetak" style="display:none;" onclick="window.print()">${svg('printer', 15)} Cetak / PDF</button>
+          </div>
+        </div>
+        <div id="cpIsi" class="loading no-print">Memuat daftar mata pelajaran...</div>`;
+      cpMuatDaftar_(() => {
+        const isi = document.getElementById('cpIsi');
+        isi.className = '';
+        isi.innerHTML = '<div class="no-print">' + cpSelectorHtml_('atpMuat_') + '</div><div id="cpKerja"></div>';
+        if (cpMapelAktif_()) atpMuat_(); else cpIsiInfo_();
+      });
+    }
+
+    function atpMuat_() {
+      const m = cpMapelAktif_();
+      const box = document.getElementById('cpKerja');
+      const cetak = document.getElementById('atpBtnCetak');
+      cpIsiInfo_();
+      if (cetak) cetak.style.display = 'none';
+      if (!m) { box.innerHTML = ''; return; }
+      box.innerHTML = '<div class="loading no-print">Menyusun dokumen ATP...</div>';
+      google.script.run
+        .withSuccessHandler(doc => {
+          atpState.doc = doc;
+          box.innerHTML = atpDokumenHtml_(doc);
+          if (cetak && doc && doc.totalTP > 0) cetak.style.display = '';
+        })
+        .withFailureHandler(err => { box.innerHTML = `<div class="card no-print" style="color:var(--danger);">Gagal memuat: ${esc(err.message)}</div>`; })
+        .getATPDokumen(m.mapel, m.fase);
+    }
+
+    function atpPeringatanHtml_(doc) {
+      const p = [];
+      if (doc.belumUrut && doc.belumUrut.length) p.push(doc.belumUrut.length + ' TP belum diberi <b>No Urut</b> sehingga belum masuk ke alur (ATP). Lengkapi di <a href="#" onclick="selectMenu(\'analisis-cp\');return false;">Analisis CP-TP-ATP</a>.');
+      if (doc.yatimTP) p.push(doc.yatimTP + ' TP milik elemen yang sudah tidak ada di Data Elemen &amp; CP tidak dimuat di dokumen ini. Rapikan di <a href="#" onclick="selectMenu(\'analisis-cp\');return false;">Analisis CP-TP-ATP</a>.');
+      return p.map(x => `<div class="card no-print" style="margin-bottom:12px; border-color:var(--peach-text); color:var(--peach-text); font-size:13px;">${x}</div>`).join('');
+    }
+
+    function atpDokumenHtml_(doc) {
+      const m = cpMapelAktif_();
+      if (!doc || !doc.adaElemen) {
+        return `<div class="card no-print" style="text-align:center; padding:40px; color:var(--text-muted);">
+          Belum ada Elemen &amp; CP untuk <strong>${esc(m ? m.mapel : '')}</strong>.
+          <div style="margin-top:14px;"><button type="button" class="btn btn-primary" onclick="selectMenu('elemen-cp')">Isi Elemen &amp; CP</button></div></div>`;
+      }
+      if (doc.totalTP === 0) {
+        return `<div class="card no-print" style="text-align:center; padding:40px; color:var(--text-muted);">
+          Belum ada Tujuan Pembelajaran untuk <strong>${esc(m.mapel)}</strong> (${esc(m.fase)}).
+          <div style="margin-top:14px;"><button type="button" class="btn btn-primary" onclick="selectMenu('analisis-cp')">Buka Analisis CP-TP-ATP</button></div></div>`;
+      }
+      const s = (state.dashboard && state.dashboard.settings) || {};
+      const garis = v => v ? esc(v) : '______________________';
+      const tahunAjaran = s.TahunAjaranAktif || '20____/20____';
+      const judul = atpState.mode === 'tabel'
+        ? 'ANALISIS CAPAIAN PEMBELAJARAN (CP) DAN PENJABARANNYA<br>KE DALAM TUJUAN PEMBELAJARAN (TP) DAN ALUR TUJUAN PEMBELAJARAN (ATP)'
+        : 'INFO GRAFIS ALUR TUJUAN PEMBELAJARAN (ATP)';
+      const tgl = atpTanggal_(s.TanggalTTD);
+      const ttd = (s.TempatTTD || '_______________') + ', ' + (tgl || '___________ 20____');
+      const sekarang = new Date();
+      const cap = sekarang.getDate() + '/' + (sekarang.getMonth() + 1) + '/' + sekarang.getFullYear() + ' ' + sekarang.getHours() + ':' + String(sekarang.getMinutes()).padStart(2, '0');
+      return `
+        ${atpPeringatanHtml_(doc)}
+        <div class="atp-doc">
+          <div class="atp-head">
+            <h2>${judul}</h2>
+            <div class="atp-meta">
+              <div><strong>Satuan Pendidikan</strong><span>${garis(s.NamaSekolah)}</span></div>
+              <div><strong>Mata Pelajaran</strong><span>${esc(doc.mapel)} - ${esc(doc.fase.toUpperCase())}</span></div>
+              <div><strong>Nama Guru</strong><span>${garis(s.NamaGuru)}</span></div>
+              <div><strong>Fase</strong><span>${esc(doc.fase)}</span></div>
+              <div><strong>NIP</strong><span>${garis(s.NIP)}</span></div>
+              <div><strong>Tahun Ajaran</strong><span>${esc(tahunAjaran)}</span></div>
+            </div>
+            <div class="atp-stats">
+              <div class="atp-stat"><b>${doc.totalElemen}</b><small>Total Elemen</small></div>
+              <div class="atp-stat"><b>${doc.totalTP}</b><small>Total TP</small></div>
+              <div class="atp-stat"><b>${doc.tingkatList.length ? esc(doc.tingkatList.join(', ')) : '-'}</b><small>Tingkat Kelas</small></div>
+            </div>
+          </div>
+          ${atpState.mode === 'tabel' ? atpTabelHtml_(doc) : atpGrafisHtml_(doc)}
+          <div class="atp-ttd">
+            <div class="atp-ttd-box"><div>Mengetahui,<br>Kepala Sekolah</div><div class="sp"></div>
+              <div class="nm">${garis(s.NamaKepsek)}</div><div>NIP. ${garis(s.NIPKepsek)}</div></div>
+            <div class="atp-ttd-box"><div>${esc(ttd)}</div><div>Guru Mata Pelajaran<br>${esc(doc.mapel)} - ${esc(doc.fase.toUpperCase())}</div><div class="sp"></div>
+              <div class="nm">${garis(s.NamaGuru)}</div><div>NIP. ${garis(s.NIP)}</div></div>
+          </div>
+          <div class="atp-foot">Dokumen ini dibuat otomatis oleh ARTHA pada ${esc(cap)}</div>
+        </div>`;
+    }
+
+    function atpTabelHtml_(doc) {
+      // Baris tabel = TP (dikelompokkan per elemen); kolom ATP = alur menurut No Urut, sejajar baris demi baris.
+      const grup = [];
+      doc.tpList.forEach((t, i) => {
+        const g = grup[grup.length - 1];
+        if (g && g.noEl === t.noEl) g.jumlah += 1;
+        else grup.push({ noEl: t.noEl, elemen: t.elemen, cp: t.cp, mulai: i, jumlah: 1 });
+      });
+      const awal = {};
+      grup.forEach(g => { awal[g.mulai] = g; });
+      const baris = doc.tpList.map((t, i) => {
+        const g = awal[i];
+        const atp = doc.atpList[i] || null;
+        return `<tr>
+          ${g ? `<td class="atp-no" rowspan="${g.jumlah}">${g.noEl}</td><td class="atp-elemen" rowspan="${g.jumlah}">${esc(g.elemen)}</td><td class="atp-cp" rowspan="${g.jumlah}">${esc(g.cp)}</td>` : ''}
+          <td>${esc(t.kode)}. ${esc(t.tp)}</td>
+          <td>${atp ? esc(atp.kode) + '. ' + esc(atp.tp) : ''}</td>
+          <td class="atp-ket">${atp && atp.tingkat ? 'Kelas ' + esc(atp.tingkat) : ''}</td>
+        </tr>`;
+      }).join('');
+      return `<div class="atp-scroll"><table class="atp-tbl">
+        <thead><tr><th style="width:36px;">NO</th><th style="width:15%;">ELEMEN</th><th style="width:24%;">CP (CAPAIAN PEMBELAJARAN)</th>
+          <th style="width:24%;">TP (TUJUAN PEMBELAJARAN)</th><th style="width:24%;">ATP (ALUR TUJUAN PEMBELAJARAN)</th><th style="width:70px;">KET</th></tr></thead>
+        <tbody>${baris}</tbody></table></div>`;
+    }
+
+    function atpGrafisHtml_(doc) {
+      const warna = {};
+      doc.elemenList.forEach((e, i) => { warna[e.noEl] = ATP_WARNA_[i % ATP_WARNA_.length]; });
+      const legenda = doc.elemenList.map(e => `<span class="atp-leg"><i style="background:${warna[e.noEl]}"></i><b>${e.noEl}.</b> ${esc(e.elemen)}</span>`).join('');
+      const urut = doc.atpList.map((t, i) => `
+        <div class="atp-tl-item">
+          <div class="atp-tl-mark"><span style="background:${warna[t.noEl]}">${t.noUrutTP}</span>${i < doc.atpList.length - 1 ? '<em></em>' : ''}</div>
+          <div class="atp-tl-box" style="border-left-color:${warna[t.noEl]}">
+            <div class="atp-tl-top"><span class="atp-tl-kode" style="background:${warna[t.noEl]}">${esc(t.kode)}</span>${t.tingkat ? `<span class="atp-tl-kelas">Kelas ${esc(t.tingkat)}</span>` : ''}</div>
+            <div class="atp-tl-tp">${esc(t.tp)}</div>
+            ${t.lingkupMateri ? `<div class="atp-tl-materi">Materi: ${esc(t.lingkupMateri)}</div>` : ''}
+            <span class="atp-tl-el" style="background:${warna[t.noEl]}">${esc(t.elemen)}</span>
+          </div>
+        </div>`).join('');
+      return `<div class="atp-legend">${legenda}</div>
+        <div class="atp-timeline">${urut || '<div style="padding:24px;text-align:center;color:var(--text-muted);">Belum ada TP yang diberi No Urut.</div>'}</div>`;
+    }
+
+    window.addEventListener('beforeprint', () => {
+      if (state.currentMenu !== 'atp-tabel' && state.currentMenu !== 'atp-grafis') return;
+      let st = document.getElementById('atpPageStyle');
+      if (!st) { st = document.createElement('style'); st.id = 'atpPageStyle'; document.head.appendChild(st); }
+      st.textContent = '@media print { @page { size: A4 ' + (state.currentMenu === 'atp-tabel' ? 'landscape' : 'portrait') + '; margin: 10mm; } }';
+    });
+    window.addEventListener('afterprint', () => {
+      const st = document.getElementById('atpPageStyle');
+      if (st) st.remove();
+    });
+</script>

@@ -15,7 +15,7 @@ jadi fungsi bisa saling memanggil lintas file. Frontend dirakit dari potongan HT
 | `core/KatalogMapel.js` | katalog mapel gabungan (91 nama) + penggabung ke `MasterMapel` |
 | `core/Media.js` | upload/hapus file Drive, cache gambar, pulihkan media |
 | `core/Backup.js` | backup, restore, unduh backup |
-| `modul/PerencanaanCP.js` | Elemen & CP, Analisis CP-TP-ATP (kunci: mapel + fase) |
+| `modul/PerencanaanCP.js` | Elemen & CP, Analisis CP-TP-ATP, penyusun dokumen ATP (kunci: mapel + fase) |
 | `modul/TahunAjaran.js` | tahun ajaran |
 | `modul/Rombel.js` | rombel |
 | `modul/Murid.js` | murid, mutasi |
@@ -37,6 +37,7 @@ jadi fungsi bisa saling memanggil lintas file. Frontend dirakit dari potongan HT
 - `html/css/style.html`: seluruh CSS.
 - `html/js/peserta-mapel.html`: aturan "siapa peserta mapel" (agama, murid tertentu), cara penilaian efektif per mapel, dan peringatan peserta. Dipakai Data Kurikuler, Penilaian, dan Rapor.
 - `html/js/peran-rombel.html`: peran guru per rombel (Wali Kelas / Guru Kelas / Guru Mapel) untuk sebutan di rapor dan dokumen.
+- `html/js/atp.html`: ATP Info Tabel dan Info Grafis (satu data, dua tampilan; cetak lewat window.print()).
 - `html/js/elemen-cp.html` + `analisis-cp.html`: Perencanaan Pembelajaran (berbagi `cpState`).
 - `html/js/*.html`: satu file per modul. `00-inti` = modal, state, MENU, router, onboarding.
   Urutan `include` di `Index.html` = urutan eksekusi, jangan diubah sembarangan.
@@ -65,5 +66,5 @@ Warna hijau/merah/kuning yang tersisa sengaja dipertahankan karena bermakna stat
 npm install
 npm test
 ```
-`tests/backend.test.js`, `kurikuler`, `peserta`, dan `rombel-peran` menguji logika backend dengan sheet tiruan. `tests/frontend.test.js`, `kurikuler-form`, dan `penilaian-rapor` menguji tampilan dengan jsdom.
+`tests/backend.test.js`, `kurikuler`, `peserta`, `rombel-peran`, dan `atp` menguji logika backend dengan sheet tiruan. `tests/frontend.test.js`, `kurikuler-form`, `penilaian-rapor`, dan `atp` menguji tampilan dengan jsdom.
 Jalankan sebelum `clasp push` setiap kali mengubah modul.

@@ -87,6 +87,17 @@ Rencana: rombel `JenisSekolah` SLB melonggarkan batas tingkat-fase; tambah `Fase
 tambah mode Peserta "Fase belajar murid" (murid yang FaseBelajar-nya = fase mapel, lintas kelas). Kosongnya fase/tingkat
 pada tautan mapel -> rombel sudah tidak membatasi, jadi kait ini sudah tersedia.
 
+## 6e. Dokumen ATP (3.3)
+Satu fungsi murni `atpSusun_()` menyusun dokumen dari hasil Analisis; dipakai tabel dan grafis.
+- Elemen tanpa TP dan TP tanpa teks tidak dimuat. Elemen diurutkan menurut No Urut TP terkecil lalu dinomori ulang 1..n;
+  kode TP = `noElemen.noTP` (mis. 2.1).
+- TP yang belum diberi No Urut TIDAK masuk alur (ATP) dan diperingatkan (ARUNDA menganggapnya nomor 0 sehingga tampil paling awal).
+- TP milik elemen yang sudah dihapus tidak dimuat dan diperingatkan (dikelola lewat kartu "TP dari elemen yang sudah tidak ada" di Analisis).
+- Kolom KET pada tabel diisi kelas (tingkat) butir ATP; di ARUNDA kosong.
+- Identitas dokumen dari Profil: NamaSekolah, NamaGuru, NIP, NamaKepsek, NIPKepsek, TempatTTD, TanggalTTD, TahunAjaranAktif.
+- Cetak: tabel A4 landscape, grafis A4 portrait.
+- Data ATP ini juga bahan Prota/Promes (3.4).
+
 ## 7. Urutan kerja
 - 3.1 Fondasi data: Settings, MasterMapel, kolom baru Kurikuler, helper fase, kerangka menu.
 - 3.2 Elemen dan CP, Analisis CP-TP-ATP
