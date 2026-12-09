@@ -1371,16 +1371,19 @@
     .atp-stat b { display: block; font-size: 18px; color: var(--brand-dark); }
     .atp-stat small { font-size: 10.5px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); }
     .atp-scroll { overflow-x: auto; }
-    .atp-tbl { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12px; }
-    .atp-tbl th { background: var(--brand-dark); color: #ffffff; border: 1px solid #0f172a; padding: 7px 5px; text-align: center; font-size: 11px; }
-    .atp-tbl td { border: 1px solid #0f172a; padding: 6px 7px; vertical-align: top; line-height: 1.45; overflow-wrap: anywhere; }
+    /* border-collapse: separate (bukan collapse): pada collapse garis tepi bawah/kanan separuh keluar dari kotak tabel
+       sehingga terpotong oleh pembungkus overflow (.atp-scroll) dan garis bawah tabel tidak terlihat. */
+    .atp-tbl { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: 12px; border-top: 1px solid #0f172a; border-left: 1px solid #0f172a; }
+    .atp-tbl th { background: var(--brand-dark); color: #ffffff; border-right: 1px solid #0f172a; border-bottom: 1px solid #0f172a; padding: 7px 5px; text-align: center; font-size: 11px; }
+    .atp-tbl td { border-right: 1px solid #0f172a; border-bottom: 1px solid #0f172a; padding: 6px 7px; vertical-align: top; line-height: 1.45; overflow-wrap: anywhere; }
     .atp-tbl td.atp-no { text-align: center; font-weight: 800; background: var(--brand-soft); }
     .atp-tbl td.atp-elemen { font-weight: 700; background: var(--brand-soft); }
     .atp-tbl td.atp-cp { font-size: 11px; background: #fafaff; }
     .atp-tbl td.atp-ket { text-align: center; font-size: 11px; }
     .atp-ttd { display: flex; justify-content: space-between; gap: 20px; margin-top: 22px; font-size: 12.5px; }
     .atp-ttd-box { width: 44%; text-align: center; line-height: 1.5; }
-    .atp-ttd-box .sp { height: 56px; }
+    .atp-ttd-box .sp { height: 56px; display: flex; align-items: center; justify-content: center; }
+    .atp-ttd-box .sp img { max-height: 52px; max-width: 180px; }
     .atp-ttd-box .nm { font-weight: 800; text-decoration: underline; }
     .atp-foot { margin-top: 16px; text-align: center; font-size: 10.5px; color: var(--text-muted); font-style: italic; }
     .atp-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-bottom: 16px; font-size: 12px; }

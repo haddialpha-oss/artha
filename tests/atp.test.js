@@ -140,6 +140,47 @@ const buatDoc = (els, extra = {}) => Object.assign(api.atpSusun_(els), { mapel: 
   t('teks elemen/TP/CP di-escape (tidak menjadi elemen HTML)', $$('.atp-tbl img, .atp-tbl script, .atp-tbl b').length === 0 && /<script>bad\(\)<\/script>/.test($('.atp-tbl').textContent));
   t('data penandatanganan kosong: garis isian untuk ditulis tangan', /_______________, ___________ 20____/.test($('.atp-ttd').textContent) && /______________________/.test($('.atp-ttd').textContent));
 
+  /* ===== tanda tangan guru (gambar dari Profil) & garis tabel ===== */
+  server.doc = buatDoc([el('E', [tp('a', 1, 'VII')])]);
+  w.eval("state.dashboard.settings.TtdGuruUrl = 'https://contoh.test/ttd.png'");
+  await w.eval('atpMuat_()'); await sleep();
+  const boxes = $$('.atp-ttd-box');
+  t('tanda tangan guru: gambar dari Profil tampil di ruang tanda tangan guru', !!boxes[1].querySelector('.sp img') && boxes[1].querySelector('.sp img').getAttribute('src') === 'https://contoh.test/ttd.png');
+  t('tanda tangan kepala sekolah: ruang kosong untuk dibubuhi manual (belum ada isian gambar di Profil)', !boxes[0].querySelector('.sp img'));
+  w.eval("state.dashboard.settings.TtdGuruUrl = '\"><script>x()</script>'");
+  await w.eval('atpMuat_()'); await sleep();
+  t('URL tanda tangan di-escape', $$('.atp-ttd script').length === 0 && $$('.atp-ttd img').length === 1);
+  w.eval("state.dashboard.settings.TtdGuruUrl = ''");
+  await w.eval('atpMuat_()'); await sleep();
+  t('tanpa gambar tanda tangan: tidak ada <img> (hanya ruang kosong)', $$('.atp-ttd img').length === 0);
+  const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'html', 'css', 'style.html'), 'utf8');
+  const aturanTbl = css.match(/\.atp-tbl \{[^}]*\}/)[0];
+  t('CSS tabel ATP memakai border-collapse: separate (collapse memotong garis bawah di dalam pembungkus overflow)', /border-collapse:\s*separate/.test(aturanTbl) && /border-spacing:\s*0/.test(aturanTbl));
+  t('sel tabel memberi garis kanan dan bawah sendiri', /\.atp-tbl td \{[^}]*border-right[^}]*border-bottom/.test(css) && /\.atp-tbl th \{[^}]*border-right[^}]*border-bottom/.test(css));
+
+  /* ===== kasus nyata: PAI Fase F, urut disusun menurut KELAS (XI dulu, lalu XII) ===== */
+  // Elemen dalam urutan input guru; No Urut mengikuti urutan mengajar, bukan urutan elemen.
+  const pai = [
+    el('Akidah', [tp('A1', 1, 'XI'), tp('A2', 8, 'XII')]),
+    el('Al-Quran Hadis', [tp('Q1', 2, 'XI'), tp('Q2', 3, 'XI'), tp('Q3', 4, 'XI')]),
+    el('Akhlak', [tp('K1', 5, 'XI'), tp('K2', 6, 'XI'), tp('K3', 9, 'XII')]),
+    el('Fikih', [tp('F1', 10, 'XII'), tp('F2', 11, 'XII')]),
+    el('Sejarah', [tp('S1', 7, 'XI'), tp('S2', 12, 'XII')])];
+  server.doc = buatDoc(pai);
+  w.eval("state.currentMenu = 'atp-tabel'; renderATPTabel()"); await sleep(); await pilih();
+  const bp = $$('.atp-tbl tbody tr');
+  const kolTP = bp.map((tr, i) => (tr.children.length === 6 ? tr.children[3] : tr.children[0]).textContent.replace(/^\d+\.\d+\. /, ''));
+  const kolATP = bp.map((tr, i) => (tr.children.length === 6 ? tr.children[4] : tr.children[1]).textContent.replace(/^\d+\.\d+\. /, ''));
+  const kolKET = bp.map(tr => tr.querySelector('.atp-ket').textContent);
+  // Elemen diurutkan menurut No Urut terkecilnya: Akidah(1) Quran(2) Akhlak(5) Sejarah(7) Fikih(10) -> Sejarah mendahului Fikih.
+  t('kasus PAI: kolom TP dikelompokkan per elemen, elemen menurut No Urut terkecil (A1,A2,Q1,Q2,Q3,K1,K2,K3,S1,S2,F1,F2)', kolTP.join() === 'A1,A2,Q1,Q2,Q3,K1,K2,K3,S1,S2,F1,F2');
+  t('kasus PAI: kolom ATP diurutkan ulang menurut No Urut (A1,Q1,Q2,Q3,K1,K2,S1,A2,K3,F1,F2,S2) — BERBEDA dari kolom TP', kolATP.join() === 'A1,Q1,Q2,Q3,K1,K2,S1,A2,K3,F1,F2,S2' && kolATP.join() !== kolTP.join());
+  t('kasus PAI: kelas di KET mengikuti alur: seluruh XI dulu, baru XII', kolKET.join() === Array(7).fill('Kelas XI').concat(Array(5).fill('Kelas XII')).join());
+  w.eval("state.currentMenu = 'atp-grafis'; renderATPGrafis()"); await sleep(); await pilih();
+  const urutGrafis = $$('.atp-tl-item').map(i => i.querySelector('.atp-tl-tp').textContent);
+  t('kasus PAI grafis: garis waktu mengikuti No Urut (bukan urutan elemen)', urutGrafis.join() === 'A1,Q1,Q2,Q3,K1,K2,S1,A2,K3,F1,F2,S2');
+  t('kasus PAI grafis: lingkaran bernomor 1..12 berurutan', $$('.atp-tl-mark span').map(s => s.textContent).join() === '1,2,3,4,5,6,7,8,9,10,11,12');
+
   /* ===== INFO GRAFIS ===== */
   w.eval("state.dashboard.settings.TanggalTTD = '2026-12-07'; state.currentMenu = 'atp-grafis'");
   server.doc = buatDoc([el('Geometri', [tp('G1', 3, 'VIII', 'Bangun datar'), tp('G2', 4, 'VIII')]), el('Bilangan', [tp('B1', 1, 'VII'), tp('B2', 2, 'VII')])]);

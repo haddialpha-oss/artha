@@ -106,7 +106,7 @@
           <div class="atp-ttd">
             <div class="atp-ttd-box"><div>Mengetahui,<br>Kepala Sekolah</div><div class="sp"></div>
               <div class="nm">${garis(s.NamaKepsek)}</div><div>NIP. ${garis(s.NIPKepsek)}</div></div>
-            <div class="atp-ttd-box"><div>${esc(ttd)}</div><div>Guru Mata Pelajaran<br>${esc(doc.mapel)} - ${esc(doc.fase.toUpperCase())}</div><div class="sp"></div>
+            <div class="atp-ttd-box"><div>${esc(ttd)}</div><div>Guru Mata Pelajaran<br>${esc(doc.mapel)} - ${esc(doc.fase.toUpperCase())}</div><div class="sp">${s.TtdGuruUrl ? `<img src="${esc(s.TtdGuruUrl)}" alt="Tanda tangan guru">` : ''}</div>
               <div class="nm">${garis(s.NamaGuru)}</div><div>NIP. ${garis(s.NIP)}</div></div>
           </div>
           <div class="atp-foot">Dokumen ini dibuat otomatis oleh ARTHA pada ${esc(cap)}</div>
