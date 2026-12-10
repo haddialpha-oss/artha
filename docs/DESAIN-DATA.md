@@ -89,13 +89,18 @@ pada tautan mapel -> rombel sudah tidak membatasi, jadi kait ini sudah tersedia.
 
 ## 6e. Dokumen ATP (3.3)
 Satu fungsi murni `atpSusun_()` menyusun dokumen dari hasil Analisis; dipakai tabel dan grafis.
-- Elemen tanpa TP dan TP tanpa teks tidak dimuat. Elemen diurutkan menurut No Urut TP terkecil lalu dinomori ulang 1..n;
-  kode TP = `noElemen.noTP` (mis. 2.1).
+- Dua urutan yang SENGAJA berbeda. Kolom TP = turunan CP: elemen mengikuti urutan Data Elemen & CP, TP mengikuti urutan
+  di halaman Analisis, kode TP = `noElemen.noTP` (mis. 2.3). Kolom ATP = seluruh TP diurutkan ulang menurut No Urut TP
+  (= urutan guru mengajar, lintas elemen dan tingkat), diberi label No Urut dan menyebut elemennya.
+  (Versi 0.6.0-0.6.1 ikut mengurutkan elemen dan TP menurut No Urut sehingga kedua kolom tampak identik: dikoreksi.)
+- Elemen tanpa TP dan TP tanpa teks tidak dimuat; elemen yang dimuat dinomori ulang 1..n menurut urutannya.
 - TP yang belum diberi No Urut TIDAK masuk alur (ATP) dan diperingatkan (ARUNDA menganggapnya nomor 0 sehingga tampil paling awal).
 - TP milik elemen yang sudah dihapus tidak dimuat dan diperingatkan (dikelola lewat kartu "TP dari elemen yang sudah tidak ada" di Analisis).
-- Kolom KET pada tabel diisi kelas (tingkat) butir ATP; di ARUNDA kosong.
+- Kolom KET pada tabel diisi kelas (tingkat) butir ATP; di ARUNDA kosong. Info Grafis: No Urut -> TP -> Elemen -> Kelas.
 - Identitas dokumen dari Profil: NamaSekolah, NamaGuru, NIP, NamaKepsek, NIPKepsek, TempatTTD, TanggalTTD, TahunAjaranAktif.
-- Cetak: tabel A4 landscape, grafis A4 portrait.
+- Cetak: tabel A4 landscape, grafis A4 portrait. Tanda tangan guru memakai gambar `TtdGuruUrl` dari Profil; kepala sekolah belum punya isian gambar.
+- CSS: aturan global `tr:last-child td { border-bottom: none }` menghapus garis bawah baris terakhir semua tabel; tabel ATP menimpanya
+  (`.atp-tbl tbody tr:last-child td`). Tabel baru yang butuh garis bawah di baris terakhir harus melakukan hal yang sama.
 - Data ATP ini juga bahan Prota/Promes (3.4).
 
 ## 7. Urutan kerja

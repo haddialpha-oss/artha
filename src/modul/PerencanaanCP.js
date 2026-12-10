@@ -164,34 +164,34 @@ const ATP_TINGKAT_URUT_ = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX
 
 /**
  * Susun dokumen ATP dari hasil gabungan analisis (elemen + TP). Murni (tanpa akses sheet).
- * - Elemen tanpa TP, dan TP tanpa teks, tidak dimuat.
- * - Elemen diurutkan menurut No Urut TP terkecilnya, lalu dinomori ulang 1..n; kode TP = "noElemen.noTPdalamElemen".
- * - TP yang BELUM diberi No Urut tidak masuk alur (ATP) dan dilaporkan di `belumUrut`
- *   (ARUNDA menganggapnya nomor 0 sehingga tanpa sadar tampil paling awal).
+ *
+ * Dua urutan yang SENGAJA berbeda:
+ *  - TP  : menurut turunan CP. Elemen mengikuti urutan Data Elemen & CP, TP mengikuti urutan di halaman Analisis.
+ *          Kode TP = "noElemen.noTP" (mis. 2.3).
+ *  - ATP : seluruh TP diurutkan ulang menurut No Urut TP = urutan guru mengajar di kelas (lintas elemen dan tingkat).
+ * (Versi sebelumnya ikut mengurutkan elemen dan TP menurut No Urut sehingga kolom TP dan kolom ATP tampak identik.)
+ *
+ * - Elemen tanpa TP dan TP tanpa teks tidak dimuat; elemen yang dimuat dinomori ulang 1..n menurut urutannya.
+ * - TP yang BELUM diberi No Urut tidak masuk alur (ATP) dan dilaporkan di `belumUrut`.
  */
 function atpSusun_(elemenList) {
   const els = (Array.isArray(elemenList) ? elemenList : []).map(e => ({
     elemen: String(e.elemen || ''), cp: String(e.cp || ''),
     tpList: (Array.isArray(e.tpList) ? e.tpList : [])
       .filter(t => String(t.tp || '').trim())
-      .map((t, i) => {
+      .map(t => {
         const u = parseInt(t.noUrutTP, 10);
         return { tp: String(t.tp).trim(), lingkupMateri: String(t.lingkupMateri || '').trim(),
-                 noUrutTP: Number.isInteger(u) && u > 0 ? u : 0, tingkat: String(t.tingkat || '').trim(), _i: i };
+                 noUrutTP: Number.isInteger(u) && u > 0 ? u : 0, tingkat: String(t.tingkat || '').trim() };
       })
   })).filter(e => e.tpList.length > 0);
 
-  els.forEach(e => {
-    e.tpList.sort((a, b) => (a.noUrutTP || 1e9) - (b.noUrutTP || 1e9) || a._i - b._i);
-    e.tpList.forEach((t, i) => { t.noTpDalamElemen = i + 1; delete t._i; });
-    const bernomor = e.tpList.filter(t => t.noUrutTP > 0).map(t => t.noUrutTP);
-    e.minUrut = bernomor.length ? Math.min.apply(null, bernomor) : 1e9;
-  });
-  els.sort((a, b) => a.minUrut - b.minUrut);          // sort stabil: yang belum bernomor tetap urut input
   els.forEach((e, i) => {
     e.noEl = i + 1;
-    e.tpList.forEach(t => { t.noEl = e.noEl; t.elemen = e.elemen; t.cp = e.cp; t.kode = e.noEl + '.' + t.noTpDalamElemen; });
-    delete e.minUrut;
+    e.tpList.forEach((t, j) => {
+      t.noTpDalamElemen = j + 1; t.noEl = e.noEl; t.elemen = e.elemen; t.cp = e.cp;
+      t.kode = e.noEl + '.' + t.noTpDalamElemen;
+    });
   });
 
   const tpList = [];

@@ -1371,11 +1371,12 @@
     .atp-stat b { display: block; font-size: 18px; color: var(--brand-dark); }
     .atp-stat small { font-size: 10.5px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); }
     .atp-scroll { overflow-x: auto; }
-    /* border-collapse: separate (bukan collapse): pada collapse garis tepi bawah/kanan separuh keluar dari kotak tabel
-       sehingga terpotong oleh pembungkus overflow (.atp-scroll) dan garis bawah tabel tidak terlihat. */
+    /* Aturan global `tr:last-child td { border-bottom: none }` menghapus garis bawah baris terakhir pada SEMUA tabel;
+       untuk dokumen ATP garis itu wajib ada, jadi ditimpa di bawah (spesifisitas lebih tinggi). */
     .atp-tbl { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: 12px; border-top: 1px solid #0f172a; border-left: 1px solid #0f172a; }
     .atp-tbl th { background: var(--brand-dark); color: #ffffff; border-right: 1px solid #0f172a; border-bottom: 1px solid #0f172a; padding: 7px 5px; text-align: center; font-size: 11px; }
     .atp-tbl td { border-right: 1px solid #0f172a; border-bottom: 1px solid #0f172a; padding: 6px 7px; vertical-align: top; line-height: 1.45; overflow-wrap: anywhere; }
+    .atp-tbl tbody tr:last-child td { border-bottom: 1px solid #0f172a; }
     .atp-tbl td.atp-no { text-align: center; font-weight: 800; background: var(--brand-soft); }
     .atp-tbl td.atp-elemen { font-weight: 700; background: var(--brand-soft); }
     .atp-tbl td.atp-cp { font-size: 11px; background: #fafaff; }
@@ -1394,15 +1395,15 @@
     .atp-tl-mark span { width: 32px; height: 32px; border-radius: 50%; color: #ffffff; font-weight: 800; font-size: 13px; display: flex; align-items: center; justify-content: center; }
     .atp-tl-mark em { flex: 1; width: 3px; background: var(--border-light); margin: 3px 0; min-height: 14px; }
     .atp-tl-box { flex: 1; border: 1px solid var(--border-light); border-left: 5px solid var(--brand-frame); border-radius: 8px; padding: 9px 12px; margin-bottom: 10px; break-inside: avoid; page-break-inside: avoid; }
-    .atp-tl-top { display: flex; gap: 8px; margin-bottom: 5px; }
-    .atp-tl-kode, .atp-tl-el { color: #ffffff; font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 999px; display: inline-block; }
+    .atp-tl-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+    .atp-tl-el { color: #ffffff; font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 999px; display: inline-block; }
+    .atp-sub { margin-top: 3px; font-size: 10.5px; color: var(--text-muted); }
     .atp-tl-kelas { font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: var(--brand-pill); color: var(--brand-dark); }
     .atp-tl-tp { font-size: 13px; line-height: 1.5; margin-bottom: 5px; }
-    .atp-tl-materi { font-size: 11.5px; color: var(--text-muted); margin-bottom: 6px; }
     @media print {
       .atp-doc { border: none; border-radius: 0; padding: 0; }
       .atp-scroll { overflow: visible; }
-      .atp-tbl th, .atp-tbl td, .atp-tl-mark span, .atp-tl-kode, .atp-tl-el, .atp-leg i, .atp-stat { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .atp-tbl th, .atp-tbl td, .atp-tl-mark span, .atp-tl-el, .atp-leg i, .atp-stat { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       .atp-tbl thead { display: table-header-group; }
       .atp-tbl tr { break-inside: avoid; page-break-inside: avoid; }
       .atp-ttd { break-inside: avoid; page-break-inside: avoid; }

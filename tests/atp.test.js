@@ -30,10 +30,11 @@ const el = (nama, tps, cp = 'CP ' + nama) => ({ elemen: nama, cp, tpList: tps })
 
 /* ===== penyusun ATP ===== */
 let d = api.atpSusun_([el('Geometri', [tp('G-a', 3), tp('G-b', 4)]), el('Bilangan', [tp('B-a', 1), tp('B-b', 2)]), el('Kosong', [])]);
-t('elemen diurutkan menurut No Urut terkecil dan dinomori ulang (Bilangan jadi 1, Geometri jadi 2)', d.elemenList.map(e => e.noEl + e.elemen).join() === '1Bilangan,2Geometri');
+t('elemen MENGIKUTI urutan input (Data Elemen & CP), bukan No Urut; elemen tanpa TP dibuang lalu dinomori 1..n', d.elemenList.map(e => e.noEl + e.elemen).join() === '1Geometri,2Bilangan');
 t('elemen tanpa TP tidak dimuat', d.totalElemen === 2 && d.totalTP === 4);
-t('kode TP = noElemen.noTP dalam elemen', d.tpList.map(x => x.kode).join() === '1.1,1.2,2.1,2.2');
-t('ATP urut menurut No Urut', d.atpList.map(x => x.tp).join() === 'B-a,B-b,G-a,G-b');
+t('kode TP = noElemen.noTP dalam elemen (Geometri 1.x, Bilangan 2.x)', d.tpList.map(x => x.kode + x.tp).join() === '1.1G-a,1.2G-b,2.1B-a,2.2B-b');
+t('ATP diurutkan menurut No Urut walau elemennya di belakang (B-a, B-b, G-a, G-b)', d.atpList.map(x => x.tp).join() === 'B-a,B-b,G-a,G-b');
+t('kolom TP dan kolom ATP berbeda urutan', d.tpList.map(x => x.tp).join() !== d.atpList.map(x => x.tp).join());
 
 d = api.atpSusun_([el('E1', [tp('a', 1), tp('d', 4)]), el('E2', [tp('b', 2), tp('c', 3)])]);
 t('alur bersilang antar elemen: ATP mengikuti No Urut global (a,b,c,d)', d.atpList.map(x => x.tp).join() === 'a,b,c,d');
@@ -41,11 +42,11 @@ t('alur bersilang: kode tetap per elemen (1.1, 2.1, 2.2, 1.2)', d.atpList.map(x 
 t('daftar TP tetap dikelompokkan per elemen (1.1,1.2,2.1,2.2)', d.tpList.map(x => x.kode).join() === '1.1,1.2,2.1,2.2');
 
 d = api.atpSusun_([el('E', [tp('lima', 5), tp('dua', 2)])]);
-t('TP dalam elemen diurutkan menurut No Urut, bukan urutan input (dua = 1.1)', d.tpList[0].tp === 'dua' && d.tpList[0].kode === '1.1');
+t('TP dalam elemen mengikuti urutan analisis (lima = 1.1, dua = 1.2); hanya ATP yang mengurutkan (dua lebih dulu)', d.tpList[0].tp === 'lima' && d.tpList[0].kode === '1.1' && d.tpList[1].tp === 'dua' && d.atpList[0].tp === 'dua' && d.atpList[0].kode === '1.2');
 
 d = api.atpSusun_([el('Tanpa nomor', [tp('x', 0), tp('y', '')]), el('Bernomor', [tp('z', 1)])]);
 t('TP tanpa No Urut dilaporkan (belumUrut=2) dan TIDAK masuk alur', d.belumUrut.length === 2 && d.atpList.length === 1 && d.atpList[0].tp === 'z');
-t('elemen yang semua TP-nya belum bernomor ditaruh paling akhir', d.elemenList.map(e => e.elemen).join() === 'Bernomor,Tanpa nomor');
+t('elemen tetap menurut urutan input walau TP-nya belum bernomor', d.elemenList.map(e => e.elemen).join() === 'Tanpa nomor,Bernomor');
 t('TP tanpa nomor tetap tampil di daftar TP (3 TP)', d.totalTP === 3);
 
 d = api.atpSusun_([el('E', [tp('  ', 1), tp('', 2, '', 'hanya materi'), tp('sah', 3)])]);
@@ -109,8 +110,10 @@ const buatDoc = (els, extra = {}) => Object.assign(api.atpSusun_(els), { mapel: 
   t('tabel: satu baris per TP (3)', rows.length === 3);
   t('tabel: sel elemen pertama rowspan=2 (Bilangan punya 2 TP); baris ke-2 hanya 3 sel', rows[0].querySelector('.atp-no').getAttribute('rowspan') === '2' && rows[0].querySelector('.atp-elemen').getAttribute('rowspan') === '2' && rows[0].querySelector('.atp-cp').getAttribute('rowspan') === '2' && rows[0].children.length === 6 && rows[1].children.length === 3);
   t('tabel: elemen kedua (Geometri) rowspan=1 dan nomor 2', rows[2].querySelector('.atp-no').textContent === '2' && rows[2].querySelector('.atp-no').getAttribute('rowspan') === '1');
-  t('tabel: kolom TP berkode per elemen, urut No Urut (1.1 Membandingkan, 1.2 Menghitung)', rows[0].children[3].textContent === '1.1. Membandingkan' && rows[1].children[0].textContent === '1.2. Menghitung');
-  t('tabel: kolom ATP mengikuti alur global sejajar baris (1.1, 1.2, 2.1)', [rows[0].children[4].textContent, rows[1].children[1].textContent, rows[2].children[4].textContent].join('|') === '1.1. Membandingkan|1.2. Menghitung|2.1. Mengenal bangun');
+  t('tabel: kolom TP mengikuti urutan analisis (1.1 Menghitung, 1.2 Membandingkan)', rows[0].children[3].textContent === '1.1. Menghitung' && rows[1].children[0].textContent === '1.2. Membandingkan');
+  const atpCell = tr => (tr.children.length === 6 ? tr.children[4] : tr.children[1]);
+  t('tabel: kolom ATP bernomor menurut No Urut (1, 2, 3) dengan TP-nya (Membandingkan, Menghitung, Mengenal bangun)', rows.map(tr => atpCell(tr).querySelector('b').textContent).join() === '1.,2.,3.' && /Membandingkan/.test(atpCell(rows[0]).textContent) && /Menghitung/.test(atpCell(rows[1]).textContent) && /Mengenal bangun/.test(atpCell(rows[2]).textContent));
+  t('tabel: kolom ATP menyebut elemennya ("Elemen: Bilangan")', /Elemen: Bilangan/.test(atpCell(rows[0]).textContent) && /Elemen: Geometri/.test(atpCell(rows[2]).textContent));
   t('tabel: kolom KET berisi kelas (Kelas VII, Kelas VII, Kelas VIII)', [rows[0].querySelector('.atp-ket').textContent, rows[1].querySelector('.atp-ket').textContent, rows[2].querySelector('.atp-ket').textContent].join('|') === 'Kelas VII|Kelas VII|Kelas VIII');
   const ttd = $('.atp-ttd').textContent;
   t('tabel: tanda tangan: kepala sekolah, guru, "Bukittinggi, 7 Desember 2026"', /Dra\. Siti/.test(ttd) && /NIP\. 1970/.test(ttd) && /Bukittinggi, 7 Desember 2026/.test(ttd) && /Budi Santoso/.test(ttd));
@@ -122,7 +125,7 @@ const buatDoc = (els, extra = {}) => Object.assign(api.atpSusun_(els), { mapel: 
   await w.eval('atpMuat_()'); await sleep();
   t('tabel: peringatan "2 TP belum diberi No Urut" dan "2 TP milik elemen yang sudah tidak ada"', /2 TP belum diberi No Urut/.test($('#cpKerja').textContent) && /2 TP milik elemen yang sudah tidak ada/.test($('#cpKerja').textContent) && $$('#cpKerja .card.no-print').length === 2);
   const rb = $$('.atp-tbl tbody tr');
-  t('tabel: TP tanpa No Urut tetap tampil di kolom TP (1.2 b, 1.3 c) tetapi kolom ATP-nya KOSONG', rb.length === 3 && rb[1].children[0].textContent === '1.2. b' && rb[2].children[0].textContent === '1.3. c' && rb[1].children[1].textContent === '' && rb[2].children[1].textContent === '' && rb[0].children[4].textContent === '1.1. a');
+  t('tabel: TP tanpa No Urut tetap tampil di kolom TP (1.2 b, 1.3 c) tetapi kolom ATP-nya KOSONG', rb.length === 3 && rb[1].children[0].textContent === '1.2. b' && rb[2].children[0].textContent === '1.3. c' && rb[1].children[1].textContent === '' && rb[2].children[1].textContent === '' && /^1\. a/.test(rb[0].children[4].textContent));
   t('tabel: tautan peringatan menuju Analisis', (() => { const a = $$('a').find(x => /Analisis/.test(x.textContent)); a.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); return w.eval('MENU_DIPILIH').indexOf('analisis-cp') !== -1; })());
 
   // keadaan kosong
@@ -137,7 +140,7 @@ const buatDoc = (els, extra = {}) => Object.assign(api.atpSusun_(els), { mapel: 
   server.doc = buatDoc([el('<img src=x onerror=alert(1)>', [tp('<script>bad()</script>', 1)], 'CP <b>tebal</b>')]);
   w.eval("state.dashboard.settings.TanggalTTD = ''; state.dashboard.settings.NamaKepsek = ''; state.dashboard.settings.TempatTTD = ''");
   await w.eval('atpMuat_()'); await sleep();
-  t('teks elemen/TP/CP di-escape (tidak menjadi elemen HTML)', $$('.atp-tbl img, .atp-tbl script, .atp-tbl b').length === 0 && /<script>bad\(\)<\/script>/.test($('.atp-tbl').textContent));
+  t('teks elemen/TP/CP di-escape (tidak menjadi elemen HTML); satu-satunya <b> adalah nomor ATP', $$('.atp-tbl img, .atp-tbl script').length === 0 && $$('.atp-tbl b').length === 1 && $$('.atp-tbl b')[0].textContent === '1.' && /<script>bad\(\)<\/script>/.test($('.atp-tbl').textContent) && /CP <b>tebal<\/b>/.test($('.atp-tbl').textContent));
   t('data penandatanganan kosong: garis isian untuk ditulis tangan', /_______________, ___________ 20____/.test($('.atp-ttd').textContent) && /______________________/.test($('.atp-ttd').textContent));
 
   /* ===== tanda tangan guru (gambar dari Profil) & garis tabel ===== */
@@ -154,48 +157,55 @@ const buatDoc = (els, extra = {}) => Object.assign(api.atpSusun_(els), { mapel: 
   await w.eval('atpMuat_()'); await sleep();
   t('tanpa gambar tanda tangan: tidak ada <img> (hanya ruang kosong)', $$('.atp-ttd img').length === 0);
   const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'html', 'css', 'style.html'), 'utf8');
-  const aturanTbl = css.match(/\.atp-tbl \{[^}]*\}/)[0];
-  t('CSS tabel ATP memakai border-collapse: separate (collapse memotong garis bawah di dalam pembungkus overflow)', /border-collapse:\s*separate/.test(aturanTbl) && /border-spacing:\s*0/.test(aturanTbl));
-  t('sel tabel memberi garis kanan dan bawah sendiri', /\.atp-tbl td \{[^}]*border-right[^}]*border-bottom/.test(css) && /\.atp-tbl th \{[^}]*border-right[^}]*border-bottom/.test(css));
+  // Akar masalah garis bawah yang hilang: aturan global menghapus border-bottom sel baris terakhir di SEMUA tabel.
+  t('(dokumentasi) aturan global yang menghapus garis bawah baris terakhir memang ada', /\n\s*tr:last-child td \{ border-bottom: none; \}/.test(css));
+  t('tabel ATP menimpanya dengan spesifisitas lebih tinggi (.atp-tbl tbody tr:last-child td)', /\.atp-tbl tbody tr:last-child td \{ border-bottom: 1px solid #0f172a; \}/.test(css));
+  t('aturan penimpa diletakkan SETELAH aturan global', css.indexOf('.atp-tbl tbody tr:last-child td') > css.indexOf('tr:last-child td { border-bottom: none; }'));
 
-  /* ===== kasus nyata: PAI Fase F, urut disusun menurut KELAS (XI dulu, lalu XII) ===== */
-  // Elemen dalam urutan input guru; No Urut mengikuti urutan mengajar, bukan urutan elemen.
+  /* ===== kasus nyata: data PAI Fase F milik pengguna (14 TP, urutan input = urutan baris di sheet) ===== */
+  const R14 = (nama, ...tps) => el(nama, tps.map(([x, u, k]) => tp(x, u, k)));
   const pai = [
-    el('Akidah', [tp('A1', 1, 'XI'), tp('A2', 8, 'XII')]),
-    el('Al-Quran Hadis', [tp('Q1', 2, 'XI'), tp('Q2', 3, 'XI'), tp('Q3', 4, 'XI')]),
-    el('Akhlak', [tp('K1', 5, 'XI'), tp('K2', 6, 'XI'), tp('K3', 9, 'XII')]),
-    el('Fikih', [tp('F1', 10, 'XII'), tp('F2', 11, 'XII')]),
-    el('Sejarah', [tp('S1', 7, 'XI'), tp('S2', 12, 'XII')])];
+    R14('Al-Qur`an Hadis', ["Memahami nilai-nilai kandungan Al-Qur'an tentang etos kerja.", 5, 'XI'], ['Memahami nilai-nilai kandungan hadits tentang etos kerja.', 6, 'XI'],
+        ["Memahami nilai-nilai kandungan Al-Qur'an tentang hidup mandiri.", 3, 'XI'], ['Memahami nilai-nilai kandungan hadits tentang hidup mandiri.', 4, 'XI']),
+    R14('Akidah', ['Memahami perilaku menjaga keselamatan diri sebagai rasa syukur kepada Allah Swt.', 1, 'XI'], ['Memahami perilaku menjaga keselamatan lingkungan sebagai rasa syukur kepada Allah Swt.', 2, 'XII']),
+    R14('Akhlak', ['Memahami perilaku menjaga diri dari penyakit sosial sesuai dengan ketentuan agama.', 9, 'XII'], ['Memahami etika bermasyarakat sesuai dengan ketentuan agama.', 7, 'XI'],
+        ['Memahami perilaku berkomunikasi secara digital sesuai dengan ketentuan agama.', 8, 'XI']),
+    R14('Fikih', ['Memahami ketentuan pernikahan sesuai dengan ajaran agama.', 13, 'XII'], ['Memahami ketentuan penyembelihan hewan kurban sesuai dengan ajaran agama.', 12, 'XII'],
+        ['Memahami ketentuan salat idain sesuai dengan ajaran agama.', 11, 'XII'], ['Memahami ketentuan salat jamak qasar sesuai dengan ajaran agama.', 10, 'XII']),
+    R14('Sejarah Peradaban Islam', ['Memahami keteladanan peran tokoh ulama dalam penyebaran agama Islam di Indonesia.', 14, 'XII'])];
+  // Daftar yang ditulis pengguna: NoUrutTP | TP | Elemen | Tingkat (urutan guru mengajar)
+  const harapan = [
+    [1, 'Memahami perilaku menjaga keselamatan diri sebagai rasa syukur kepada Allah Swt.', 'Akidah', 'XI'],
+    [2, 'Memahami perilaku menjaga keselamatan lingkungan sebagai rasa syukur kepada Allah Swt.', 'Akidah', 'XII'],
+    [3, "Memahami nilai-nilai kandungan Al-Qur'an tentang hidup mandiri.", 'Al-Qur`an Hadis', 'XI'],
+    [4, 'Memahami nilai-nilai kandungan hadits tentang hidup mandiri.', 'Al-Qur`an Hadis', 'XI'],
+    [5, "Memahami nilai-nilai kandungan Al-Qur'an tentang etos kerja.", 'Al-Qur`an Hadis', 'XI'],
+    [6, 'Memahami nilai-nilai kandungan hadits tentang etos kerja.', 'Al-Qur`an Hadis', 'XI'],
+    [7, 'Memahami etika bermasyarakat sesuai dengan ketentuan agama.', 'Akhlak', 'XI'],
+    [8, 'Memahami perilaku berkomunikasi secara digital sesuai dengan ketentuan agama.', 'Akhlak', 'XI'],
+    [9, 'Memahami perilaku menjaga diri dari penyakit sosial sesuai dengan ketentuan agama.', 'Akhlak', 'XII'],
+    [10, 'Memahami ketentuan salat jamak qasar sesuai dengan ajaran agama.', 'Fikih', 'XII'],
+    [11, 'Memahami ketentuan salat idain sesuai dengan ajaran agama.', 'Fikih', 'XII'],
+    [12, 'Memahami ketentuan penyembelihan hewan kurban sesuai dengan ajaran agama.', 'Fikih', 'XII'],
+    [13, 'Memahami ketentuan pernikahan sesuai dengan ajaran agama.', 'Fikih', 'XII'],
+    [14, 'Memahami keteladanan peran tokoh ulama dalam penyebaran agama Islam di Indonesia.', 'Sejarah Peradaban Islam', 'XII']];
+  const dPai = api.atpSusun_(pai);
+  t('data asli (backend): ATP = daftar yang ditulis pengguna (No Urut, TP, Elemen, Tingkat), 14 butir', JSON.stringify(dPai.atpList.map(x => [x.noUrutTP, x.tp, x.elemen, x.tingkat])) === JSON.stringify(harapan));
+  t('data asli (backend): kolom TP tetap per elemen menurut Data Elemen & CP (Al-Qur`an Hadis dulu), BERBEDA dari urutan ATP', dPai.elemenList.map(e => e.elemen).join() === 'Al-Qur`an Hadis,Akidah,Akhlak,Fikih,Sejarah Peradaban Islam' && dPai.tpList.map(x => x.noUrutTP).join() === '5,6,3,4,1,2,9,7,8,13,12,11,10,14');
   server.doc = buatDoc(pai);
   w.eval("state.currentMenu = 'atp-tabel'; renderATPTabel()"); await sleep(); await pilih();
   const bp = $$('.atp-tbl tbody tr');
-  const kolTP = bp.map((tr, i) => (tr.children.length === 6 ? tr.children[3] : tr.children[0]).textContent.replace(/^\d+\.\d+\. /, ''));
-  const kolATP = bp.map((tr, i) => (tr.children.length === 6 ? tr.children[4] : tr.children[1]).textContent.replace(/^\d+\.\d+\. /, ''));
-  const kolKET = bp.map(tr => tr.querySelector('.atp-ket').textContent);
-  // Elemen diurutkan menurut No Urut terkecilnya: Akidah(1) Quran(2) Akhlak(5) Sejarah(7) Fikih(10) -> Sejarah mendahului Fikih.
-  t('kasus PAI: kolom TP dikelompokkan per elemen, elemen menurut No Urut terkecil (A1,A2,Q1,Q2,Q3,K1,K2,K3,S1,S2,F1,F2)', kolTP.join() === 'A1,A2,Q1,Q2,Q3,K1,K2,K3,S1,S2,F1,F2');
-  t('kasus PAI: kolom ATP diurutkan ulang menurut No Urut (A1,Q1,Q2,Q3,K1,K2,S1,A2,K3,F1,F2,S2) — BERBEDA dari kolom TP', kolATP.join() === 'A1,Q1,Q2,Q3,K1,K2,S1,A2,K3,F1,F2,S2' && kolATP.join() !== kolTP.join());
-  t('kasus PAI: kelas di KET mengikuti alur: seluruh XI dulu, baru XII', kolKET.join() === Array(7).fill('Kelas XI').concat(Array(5).fill('Kelas XII')).join());
+  const sel6 = tr => tr.children.length === 6;
+  const kolTP = bp.map(tr => (sel6(tr) ? tr.children[3] : tr.children[0]).textContent);
+  const cellATP = tr => (sel6(tr) ? tr.children[4] : tr.children[1]);
+  t('data asli (tabel): baris pertama TP = Al-Qur`an etos kerja (1.1) tetapi baris pertama ATP = Akidah (No Urut 1)', /^1\.1\. Memahami nilai-nilai kandungan Al-Qur'an tentang etos kerja/.test(kolTP[0]) && /^1\.\s*Memahami perilaku menjaga keselamatan diri/.test(cellATP(bp[0]).textContent) && /Elemen: Akidah/.test(cellATP(bp[0]).textContent));
+  t('data asli (tabel): kolom ATP berisi 14 butir bernomor 1..14 menurut No Urut', bp.map(tr => cellATP(tr).querySelector('b').textContent).join() === harapan.map(h => h[0] + '.').join());
+  t('data asli (tabel): TP, elemen, dan kelas tiap butir ATP sesuai daftar pengguna', bp.every((tr, i) => cellATP(tr).textContent.indexOf(harapan[i][1]) !== -1 && cellATP(tr).textContent.indexOf('Elemen: ' + harapan[i][2]) !== -1 && tr.querySelector('.atp-ket').textContent === 'Kelas ' + harapan[i][3]));
+  t('data asli (tabel): sel Elemen berkelompok rowspan 4,2,3,4,1', Array.from(bp).filter(sel6).map(tr => tr.querySelector('.atp-elemen').getAttribute('rowspan')).join() === '4,2,3,4,1');
   w.eval("state.currentMenu = 'atp-grafis'; renderATPGrafis()"); await sleep(); await pilih();
-  const urutGrafis = $$('.atp-tl-item').map(i => i.querySelector('.atp-tl-tp').textContent);
-  t('kasus PAI grafis: garis waktu mengikuti No Urut (bukan urutan elemen)', urutGrafis.join() === 'A1,Q1,Q2,Q3,K1,K2,S1,A2,K3,F1,F2,S2');
-  t('kasus PAI grafis: lingkaran bernomor 1..12 berurutan', $$('.atp-tl-mark span').map(s => s.textContent).join() === '1,2,3,4,5,6,7,8,9,10,11,12');
-
-  /* ===== INFO GRAFIS ===== */
-  w.eval("state.dashboard.settings.TanggalTTD = '2026-12-07'; state.currentMenu = 'atp-grafis'");
-  server.doc = buatDoc([el('Geometri', [tp('G1', 3, 'VIII', 'Bangun datar'), tp('G2', 4, 'VIII')]), el('Bilangan', [tp('B1', 1, 'VII'), tp('B2', 2, 'VII')])]);
-  w.eval('renderATPGrafis()'); await sleep(); await pilih();
-  t('grafis: judul INFO GRAFIS, legenda 2 elemen', /INFO GRAFIS ALUR/.test($('.atp-head h2').textContent) && $$('.atp-leg').length === 2);
-  const item = $$('.atp-tl-item');
-  t('grafis: garis waktu 4 butir, bernomor menurut No Urut 1..4', item.length === 4 && item.map(i => i.querySelector('.atp-tl-mark span').textContent).join() === '1,2,3,4');
-  t('grafis: urutan isi = Bilangan dulu (B1, B2) lalu Geometri (G1, G2)', item.map(i => i.querySelector('.atp-tl-tp').textContent).join() === 'B1,B2,G1,G2');
-  const warna = i => item[i].querySelector('.atp-tl-mark span').style.background;
-  t('grafis: butir satu elemen berwarna sama; beda elemen beda warna', warna(0) === warna(1) && warna(2) === warna(3) && warna(0) !== warna(2));
-  t('grafis: legenda memakai warna yang sama dengan butirnya', $$('.atp-leg i')[0].style.background === warna(0) && $$('.atp-leg i')[1].style.background === warna(2));
-  t('grafis: lencana kode, kelas, materi tampil; butir terakhir tanpa garis penghubung', item[2].querySelector('.atp-tl-kode').textContent === '2.1' && /Kelas VIII/.test(item[2].textContent) && /Materi: Bangun datar/.test(item[2].textContent) && !item[3].querySelector('.atp-tl-mark em') && !!item[0].querySelector('.atp-tl-mark em'));
-  server.doc = buatDoc([el('E', [tp('belum', 0)])]);
-  await w.eval('atpMuat_()'); await sleep();
-  t('grafis: semua TP belum bernomor -> pesan jelas, bukan kosong', /Belum ada TP yang diberi No Urut/.test($('.atp-timeline').textContent));
+  const gi = $$('.atp-tl-item');
+  t('data asli (grafis): 14 butir berurutan No Urut 1..14', gi.length === 14 && gi.map(i => i.querySelector('.atp-tl-mark span').textContent).join() === harapan.map(h => h[0]).join());
+  t('data asli (grafis): tiap butir = TP, Elemen, Kelas sesuai daftar pengguna', gi.every((i, k) => i.querySelector('.atp-tl-tp').textContent === harapan[k][1] && i.querySelector('.atp-tl-el').textContent === harapan[k][2] && i.querySelector('.atp-tl-kelas').textContent === 'Kelas ' + harapan[k][3]));
 
   /* ===== cetak ===== */
   const cetak = menu => { w.eval(`state.currentMenu = '${menu}'`); w.dispatchEvent(new w.Event('beforeprint')); return (w.document.getElementById('atpPageStyle') || {}).textContent || ''; };

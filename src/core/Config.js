@@ -5,7 +5,7 @@
  * Selaras dengan frontend Index.txt + Index p2.txt
  */
 
-const APP_VERSION = 'ARTHA 0.6.1';
+const APP_VERSION = 'ARTHA 0.6.2';
 
 const SHEET_NAMES = {
   SETTINGS: 'Settings',

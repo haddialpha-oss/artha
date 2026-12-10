@@ -114,7 +114,8 @@
     }
 
     function atpTabelHtml_(doc) {
-      // Baris tabel = TP (dikelompokkan per elemen); kolom ATP = alur menurut No Urut, sejajar baris demi baris.
+      // Kolom TP = turunan CP per elemen. Kolom ATP = TP yang sama diurutkan ulang menurut No Urut (urutan mengajar),
+      // dua daftar ini sejajar baris demi baris sehingga urutannya bisa saling berbeda.
       const grup = [];
       doc.tpList.forEach((t, i) => {
         const g = grup[grup.length - 1];
@@ -129,7 +130,7 @@
         return `<tr>
           ${g ? `<td class="atp-no" rowspan="${g.jumlah}">${g.noEl}</td><td class="atp-elemen" rowspan="${g.jumlah}">${esc(g.elemen)}</td><td class="atp-cp" rowspan="${g.jumlah}">${esc(g.cp)}</td>` : ''}
           <td>${esc(t.kode)}. ${esc(t.tp)}</td>
-          <td>${atp ? esc(atp.kode) + '. ' + esc(atp.tp) : ''}</td>
+          <td>${atp ? `<b>${atp.noUrutTP}.</b> ${esc(atp.tp)}<div class="atp-sub">Elemen: ${esc(atp.elemen)}</div>` : ''}</td>
           <td class="atp-ket">${atp && atp.tingkat ? 'Kelas ' + esc(atp.tingkat) : ''}</td>
         </tr>`;
       }).join('');
@@ -143,14 +144,16 @@
       const warna = {};
       doc.elemenList.forEach((e, i) => { warna[e.noEl] = ATP_WARNA_[i % ATP_WARNA_.length]; });
       const legenda = doc.elemenList.map(e => `<span class="atp-leg"><i style="background:${warna[e.noEl]}"></i><b>${e.noEl}.</b> ${esc(e.elemen)}</span>`).join('');
+      // Urutan baca: No Urut (lingkaran) -> TP -> Elemen -> Tingkat yang mempelajarinya.
       const urut = doc.atpList.map((t, i) => `
         <div class="atp-tl-item">
           <div class="atp-tl-mark"><span style="background:${warna[t.noEl]}">${t.noUrutTP}</span>${i < doc.atpList.length - 1 ? '<em></em>' : ''}</div>
           <div class="atp-tl-box" style="border-left-color:${warna[t.noEl]}">
-            <div class="atp-tl-top"><span class="atp-tl-kode" style="background:${warna[t.noEl]}">${esc(t.kode)}</span>${t.tingkat ? `<span class="atp-tl-kelas">Kelas ${esc(t.tingkat)}</span>` : ''}</div>
             <div class="atp-tl-tp">${esc(t.tp)}</div>
-            ${t.lingkupMateri ? `<div class="atp-tl-materi">Materi: ${esc(t.lingkupMateri)}</div>` : ''}
-            <span class="atp-tl-el" style="background:${warna[t.noEl]}">${esc(t.elemen)}</span>
+            <div class="atp-tl-tags">
+              <span class="atp-tl-el" style="background:${warna[t.noEl]}">${esc(t.elemen)}</span>
+              ${t.tingkat ? `<span class="atp-tl-kelas">Kelas ${esc(t.tingkat)}</span>` : ''}
+            </div>
           </div>
         </div>`).join('');
       return `<div class="atp-legend">${legenda}</div>
