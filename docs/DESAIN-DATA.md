@@ -103,6 +103,21 @@ Satu fungsi murni `atpSusun_()` menyusun dokumen dari hasil Analisis; dipakai ta
   (`.atp-tbl tbody tr:last-child td`). Tabel baru yang butuh garis bawah di baris terakhir harus melakukan hal yang sama.
 - Data ATP ini juga bahan Prota/Promes (3.4).
 
+## 6f. Program Tahunan dan Program Semester (3.4)
+Bahan: dokumen ATP (`getATPDokumen`). Satu dokumen per tingkat (kelas) karena minggu efektif berbeda per tingkat.
+- `ProgramTahunan` (ID, NamaMapel, Fase, Tingkat, TP, Semester, JumlahMinggu, Keterangan, UpdatedAt): satu baris per butir ATP yang sudah diisi.
+- `ProgramSemester` (ID, NamaMapel, Fase, Tingkat, Semester, TP, Minggu, UpdatedAt): `Minggu` = 30 karakter 0/1 (6 bulan x 5 minggu).
+- Kunci = (mapel, fase, tingkat, TEKS TP) dinormalkan, bukan kode "2.1" (ARUNDA memakai kode). Menyisipkan TP di Analisis menggeser kode
+  tetapi tidak mengacaukan isian tersimpan; mengubah teks TP berarti isian TP itu perlu diisi ulang.
+- Minggu efektif tersedia per tingkat: `mingguEfektifDefault_` (dipakai juga Pengorganisasian): reguler 20/16 (kelas akhir VI, IX, XII 20/12);
+  SLB tingkat atas 15/12 (kelas akhir 15/9). SLB ditentukan dari rombel tingkat itu, lalu setelan Profil.
+- Prota: semester GANJIL/GENAP + jumlah minggu + keterangan per butir; total dibandingkan alokasi (sesuai / sisa / melebihi).
+- Promes: butir ATP kelas itu yang di Prota diberi semester tersebut, berurutan menurut No Urut; centang minggu; status per baris
+  (Sesuai / Kurang n / Lebih n) dibandingkan jumlah minggu di Prota.
+- TP tanpa Kelas tidak masuk Prota (diperingatkan). Simpan memakai tombol Simpan (bukan otomatis per klik seperti ARUNDA) dan penjaga
+  "perubahan belum disimpan" yang sama dengan halaman perencanaan lain.
+- Kode TP di halaman Analisis: nomor elemen (Data Elemen & CP) + "." + nomor TP berisi pada elemen itu; baris TP kosong tidak dinomori.
+
 ## 7. Urutan kerja
 - 3.1 Fondasi data: Settings, MasterMapel, kolom baru Kurikuler, helper fase, kerangka menu.
 - 3.2 Elemen dan CP, Analisis CP-TP-ATP

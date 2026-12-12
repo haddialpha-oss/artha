@@ -144,7 +144,8 @@
       const warna = {};
       doc.elemenList.forEach((e, i) => { warna[e.noEl] = ATP_WARNA_[i % ATP_WARNA_.length]; });
       const legenda = doc.elemenList.map(e => `<span class="atp-leg"><i style="background:${warna[e.noEl]}"></i><b>${e.noEl}.</b> ${esc(e.elemen)}</span>`).join('');
-      // Urutan baca: No Urut (lingkaran) -> TP -> Elemen -> Tingkat yang mempelajarinya.
+      // Urutan baca: No Urut (lingkaran) -> kode TP -> TP -> materi -> Elemen -> Tingkat yang mempelajarinya.
+      // Kode TP = kode elemen + "." + nomor TP dalam elemen itu (mis. 2.10 = TP ke-10 pada elemen 2).
       const urut = doc.atpList.map((t, i) => `
         <div class="atp-tl-item">
           <div class="atp-tl-mark"><span style="background:${warna[t.noEl]}">${t.noUrutTP}</span>${i < doc.atpList.length - 1 ? '<em></em>' : ''}</div>

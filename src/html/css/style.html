@@ -1337,6 +1337,9 @@
     .cp-el-input { min-height: 84px; font-weight: 600; }
     .cp-cp-input { min-height: 120px; }
     .cp-urut.is-invalid { border-color: var(--danger); background: var(--danger-bg); }
+    .cp-kode-row { min-height: 20px; margin-bottom: 4px; }
+    .cp-kode { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 9px; border-radius: 999px; background: var(--brand-pill); color: var(--brand-dark); }
+    .cp-kode:empty { display: none; }
     .cp-add-row td { background: #ffffff; text-align: right; }
     .cp-actions { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
     .cp-prompt {
@@ -1395,8 +1398,8 @@
     .atp-tl-mark span { width: 32px; height: 32px; border-radius: 50%; color: #ffffff; font-weight: 800; font-size: 13px; display: flex; align-items: center; justify-content: center; }
     .atp-tl-mark em { flex: 1; width: 3px; background: var(--border-light); margin: 3px 0; min-height: 14px; }
     .atp-tl-box { flex: 1; border: 1px solid var(--border-light); border-left: 5px solid var(--brand-frame); border-radius: 8px; padding: 9px 12px; margin-bottom: 10px; break-inside: avoid; page-break-inside: avoid; }
-    .atp-tl-tags { display: flex; flex-wrap: wrap; gap: 6px; }
     .atp-tl-top { display: flex; gap: 8px; margin-bottom: 5px; }
+    .atp-tl-tags { display: flex; flex-wrap: wrap; gap: 6px; }
     .atp-tl-kode, .atp-tl-el { color: #ffffff; font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 999px; display: inline-block; }
     .atp-tl-materi { font-size: 11.5px; color: var(--text-muted); margin-bottom: 6px; }
     .atp-tl-kelas { font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: var(--brand-pill); color: var(--brand-dark); }
@@ -1410,4 +1413,49 @@
       .atp-ttd { break-inside: avoid; page-break-inside: avoid; }
     }
     @media (max-width: 720px) { .atp-meta { grid-template-columns: 1fr; } .atp-stats { flex-wrap: wrap; } }
+
+    /* ===== Program Tahunan (Prota) & Program Semester (Promes) ===== */
+    .pg-filter { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 14px; }
+    .pg-filter select { width: auto; min-width: 150px; }
+    .pg-doc { margin-bottom: 20px; }
+    .pg-tbl th, .pm-tbl th { white-space: normal; }
+    .pg-tbl td.pg-c, .pm-tbl td.pg-c { text-align: center; vertical-align: middle; }
+    .pg-in { width: 100%; box-sizing: border-box; border: 1px solid var(--border-light); border-radius: 6px; padding: 5px 6px; font: inherit; font-size: 12px; background: #ffffff; color: var(--text-main); text-align: center; }
+    .pg-in.pg-ket { text-align: left; }
+    .pg-in.pg-ganjil { background: var(--brand-soft); color: var(--brand-dark); font-weight: 700; }
+    .pg-in.pg-genap { background: var(--peach-badge); color: var(--peach-text); font-weight: 700; }
+    .pg-tbl tr.pg-total td { background: var(--brand-soft); font-size: 12px; vertical-align: middle; }
+    .pg-total-l { text-align: right; font-weight: 800; color: var(--brand-dark); }
+    .pg-total-c { text-align: center; }
+    .pm-tbl { min-width: 1380px; font-size: 11px; }
+    .pm-tbl col.pm-c-no { width: 32px; } .pm-tbl col.pm-c-el { width: 120px; } .pm-tbl col.pm-c-kls { width: 46px; }
+    .pm-tbl col.pm-c-sem { width: 68px; } .pm-tbl col.pm-c-jml { width: 58px; } .pm-tbl col.pm-c-alk { width: 58px; }
+    .pm-tbl col.pm-c-wk { width: 22px; } .pm-tbl col.pm-c-ket { width: 68px; }   /* kolom ATP (pm-c-atp) tanpa lebar = sisa ruang */
+    .pm-tbl th.pm-bulan { font-size: 10px; }
+    .pm-tbl th.pm-mg { width: 22px; padding: 4px 0; font-size: 10px; }
+    .pm-tbl td { vertical-align: middle; }
+    .pm-tbl td.pm-atp { vertical-align: top; }
+    .pm-wk { text-align: center; padding: 0 !important; height: 28px; }
+    .pm-wk input { cursor: pointer; margin: 0; }
+    .pm-wk.on-ganjil { background: #cdc8f0; }
+    .pm-wk.on-genap { background: #fbd9b8; }
+    .pm-ok { color: #15803d; font-weight: 700; }
+    .pm-kurang { color: var(--peach-text); font-weight: 700; }
+    .pm-lebih { color: var(--danger); font-weight: 700; }
+    .pm-ringkas { font-size: 12.5px; margin-bottom: 12px; padding: 10px 14px; background: var(--brand-soft); border-radius: 10px; line-height: 1.6; }
+    @media print {
+      .pg-doc { margin-bottom: 0; }
+      .pg-doc + .pg-doc { break-before: page; page-break-before: always; }
+      .pg-in { border: none; background: transparent; padding: 0; -webkit-appearance: none; appearance: none; background-image: none; font-weight: 600; }
+      .pg-in.pg-ket { text-align: left; }
+      .pm-tbl { min-width: 0; font-size: 8.5px; }
+      .pm-tbl col.pm-c-no { width: 24px; } .pm-tbl col.pm-c-el { width: 78px; } .pm-tbl col.pm-c-kls { width: 38px; }
+      .pm-tbl col.pm-c-sem { width: 56px; } .pm-tbl col.pm-c-jml { width: 50px; } .pm-tbl col.pm-c-alk { width: 50px; }
+      .pm-tbl col.pm-c-wk { width: 17px; } .pm-tbl col.pm-c-ket { width: 48px; }
+      .pm-tbl th { font-size: 7.5px; padding: 3px 1px; }
+      .pm-tbl th, .pm-tbl td { padding: 3px 3px; }
+      .pm-wk input { display: none; }
+      .pm-wk.on::after { content: '\2713'; font-weight: 800; }
+      .pm-wk.on-ganjil, .pm-wk.on-genap, .pg-tbl tr.pg-total td { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
 </style>

@@ -60,7 +60,7 @@
              <td rowspan="${n}" class="cp-static">${esc(e.cp || '-')}</td>`
           : '';
         return `<tr data-k="${ket}" data-ei="${ei}" data-ti="${ti}">${awal}
-          <td><textarea rows="3" placeholder="Tujuan Pembelajaran..." oninput="cpAnSet('${ket}', ${ei}, ${ti}, 'tp', this.value)">${esc(t.tp)}</textarea></td>
+          <td><div class="cp-kode-row"><span class="cp-kode" data-ket="${ket}" data-ei="${ei}" data-ti="${ti}">${esc(cpAnKodeTP_(ket, ei, ti))}</span></div><textarea rows="3" placeholder="Tujuan Pembelajaran..." oninput="cpAnSet('${ket}', ${ei}, ${ti}, 'tp', this.value)">${esc(t.tp)}</textarea></td>
           <td><textarea rows="3" placeholder="Lingkup materi..." oninput="cpAnSet('${ket}', ${ei}, ${ti}, 'lingkupMateri', this.value)">${esc(t.lingkupMateri)}</textarea></td>
           <td><input type="number" min="1" step="1" class="form-input cp-urut" value="${esc(t.noUrutTP)}" title="No urut TP (harus unik)" oninput="cpAnSet('${ket}', ${ei}, ${ti}, 'noUrutTP', this.value)"></td>
           <td><select class="form-input" onchange="cpAnSet('${ket}', ${ei}, ${ti}, 'tingkat', this.value)">${cpAnOpsiTingkat_(m, t.tingkat)}</select></td>
@@ -135,6 +135,26 @@
       g.tpList[ti][field] = val;
       cpState.dirty = true;
       if (field === 'noUrutTP') cpAnCekUrut_();
+      if (field === 'tp') cpAnSegarkanKode_();
+    }
+
+    /**
+     * Kode TP = nomor elemen (dari Data Elemen & CP) + "." + nomor TP pada elemen itu (mis. 2.10 = TP ke-10 pada elemen 2).
+     * Hanya baris yang sudah berisi TP yang dinomori. Aturan sama dengan dokumen ATP, Prota, dan Promes.
+     */
+    function cpAnKodeTP_(ket, ei, ti) {
+      if (ket === 'y') return '';
+      const g = cpState.analisis[ei];
+      if (!g || !g.tpList[ti] || !String(g.tpList[ti].tp || '').trim()) return '';
+      let n = 0;
+      for (let j = 0; j <= ti; j++) if (String(g.tpList[j].tp || '').trim()) n++;
+      return (g.noEl || (ei + 1)) + '.' + n;
+    }
+
+    function cpAnSegarkanKode_() {
+      document.querySelectorAll('#cpKerja .cp-kode').forEach(el => {
+        el.textContent = cpAnKodeTP_(el.dataset.ket, Number(el.dataset.ei), Number(el.dataset.ti));
+      });
     }
 
     /** Tandai nomor urut yang bukan bilangan bulat positif atau dipakai ganda. */

@@ -5,7 +5,7 @@
  * Selaras dengan frontend Index.txt + Index p2.txt
  */
 
-const APP_VERSION = 'ARTHA 0.6.2';
+const APP_VERSION = 'ARTHA 0.7.0';
 
 const SHEET_NAMES = {
   SETTINGS: 'Settings',
@@ -15,6 +15,8 @@ const SHEET_NAMES = {
   RIWAYAT_MURID: 'RiwayatMurid',
   KURIKULER: 'Kurikuler',
   PESERTA_MAPEL: 'PesertaMapel',
+  PROGRAM_TAHUNAN: 'ProgramTahunan',
+  PROGRAM_SEMESTER: 'ProgramSemester',
   ELEMEN_CP: 'ElemenCP',
   ANALISIS_CP: 'AnalisisCPATP',
   MASTER_MAPEL: 'MasterMapel',

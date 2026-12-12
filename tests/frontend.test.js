@@ -84,6 +84,27 @@ const type=(el,v)=>{el.value=v;el.dispatchEvent(new w.Event('input',{bubbles:tru
  const sa=calls.find(c=>c[0]==='saveAnalisisCP');
  t('simpan analisis mengirim elemen + TP ketikan',sa&&sa[3][0].tpList[0].tp==='Menghitung pecahan'&&String(sa[3][0].tpList[0].noUrutTP)==='7');
  t('setelah simpan: dirty false',S().dirty===false);
+ // ===== KODE TP di halaman Analisis =====
+ server.getAnalisisCP=()=>({elemen:[{noEl:1,elemen:'Bilangan',cp:'c',tpList:[{tp:'Menghitung',lingkupMateri:'',noUrutTP:'1',tingkat:'V'},{tp:'Membandingkan',lingkupMateri:'',noUrutTP:'2',tingkat:'V'}]},
+   {noEl:2,elemen:'Geometri',cp:'c',tpList:[]}],yatim:[{noEl:3,elemen:'Lama',cp:'c',tpList:[{tp:'Sisa',lingkupMateri:'',noUrutTP:'9',tingkat:'VI'}]}]});
+ w.cpMuatAnalisis_();await sleep();
+ const kodeUI=()=>$$('#cpKerja .cp-kode').map(x=>x.textContent);
+ t('kode TP: elemen 1 punya 1.1 dan 1.2; baris kosong elemen 2 belum berkode; baris yatim tanpa kode',kodeUI().join('|')==='1.1|1.2||');
+ t('kode TP: lencana kode kosong tidak tampil (CSS :empty), baris tetap ada',$$('#cpKerja .cp-kode').length===4);
+ const blank=$$('#cpKerja textarea[placeholder^="Tujuan"]')[2];
+ type(blank,'TP pertama Geometri');
+ t('kode TP: mengetik TP pada baris kosong elemen 2 langsung memberi kode 2.1',kodeUI().join('|')==='1.1|1.2|2.1|');
+ type(blank,'   ');
+ t('kode TP: mengosongkan kembali teks menghapus kodenya',kodeUI().join('|')==='1.1|1.2||');
+ // baris kosong di antara TP tidak dinomori; nomor TP berlanjut (sama dengan dokumen ATP)
+ w.eval("cpState.analisis[0].tpList.splice(1, 0, { tp: '', lingkupMateri: '', noUrutTP: '', tingkat: '' }); cpGambarAnalisis_()");
+ t('kode TP: baris kosong di tengah dilewati (1.1, kosong, 1.2)',kodeUI().slice(0,3).join('|')==='1.1||1.2');
+ // kode dua digit
+ w.eval("cpState.analisis[1].tpList = Array.from({ length: 12 }, (_, i) => ({ tp: 'T' + (i + 1), lingkupMateri: '', noUrutTP: '', tingkat: '' })); cpGambarAnalisis_()");
+ const k2=kodeUI();
+ t('kode TP dua digit: TP ke-10 pada elemen 2 berkode "2.10" dan ke-12 "2.12"',k2.indexOf('2.10')!==-1&&k2.indexOf('2.12')!==-1&&k2.filter(x=>x==='2.1').length===1);
+ t('kode TP: nomor elemen mengikuti Data Elemen & CP (noEl), bukan urutan tampil',(()=>{w.eval("cpState.analisis[0].noEl = 5; cpGambarAnalisis_()");return kodeUI()[0]==='5.1';})());
+
  // elemen kosong
  server.getAnalisisCP=()=>({elemen:[],yatim:[]});w.cpMuatAnalisis_();await sleep();
  t('tanpa Elemen&CP: ada tombol menuju Elemen & CP',/Isi Elemen/.test($('#cpKerja').textContent));

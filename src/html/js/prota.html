@@ -1,0 +1,227 @@
+<script>
+    /* ================= PERENCANAAN: PROGRAM TAHUNAN (PROTA) ================= */
+    /* Bahan: dokumen ATP. Tiap butir ATP diberi semester dan jumlah minggu. Memakai cpState dan pemilih mapel dari elemen-cp.html. */
+    const pgState = { data: null, rows: [], filter: 'SEMUA' };
+
+    /** Kunci pencocokan isian tersimpan: kelas + teks TP (sama dengan backend, programKunciTP_). */
+    function pgKunci_(tingkat, tp) {
+      const n = s => String(s == null ? '' : s).toLowerCase().trim().replace(/\s+/g, ' ');
+      return n(tingkat) + '|' + n(tp);
+    }
+
+    /** Gabungkan butir ATP (berurutan menurut No Urut) dengan isian Prota tersimpan. Butir tanpa kelas tidak ikut. */
+    function pgBangunRows_(data) {
+      const saved = {};
+      ((data && data.saved) || []).forEach(s => { saved[pgKunci_(s.tingkat, s.tp)] = s; });
+      return ((data && data.doc && data.doc.atpList) || []).filter(t => t.tingkat).map(t => {
+        const s = saved[pgKunci_(t.tingkat, t.tp)] || {};
+        return {
+          tingkat: t.tingkat, tp: t.tp, kode: t.kode, elemen: t.elemen, noUrut: t.noUrutTP,
+          semester: s.semester || '', jumlahMinggu: s.jumlahMinggu === undefined || s.jumlahMinggu === null ? '' : s.jumlahMinggu,
+          keterangan: s.keterangan || ''
+        };
+      });
+    }
+
+    function renderProta() {
+      cpState.daftar = null; cpState.dirty = false; pgState.data = null; pgState.rows = []; pgState.filter = 'SEMUA';
+      document.getElementById('main').innerHTML = `
+        <div class="page-header no-print">
+          <div class="page-title">
+            <h1>Program Tahunan (Prota)</h1>
+            <div class="page-subtitle">Bagi setiap butir ATP ke semester dan tentukan jumlah minggunya. Isi lalu klik Simpan.</div>
+          </div>
+          <div class="header-actions">
+            <button type="button" class="btn btn-white" id="pgBtnCetak" style="display:none;" onclick="window.print()">${svg('printer', 15)} Cetak / PDF</button>
+            <button type="button" class="btn btn-primary" id="pgBtnSimpan" style="display:none;" onclick="pgSimpan()">Simpan Data</button>
+          </div>
+        </div>
+        <div id="cpIsi" class="loading no-print">Memuat daftar mata pelajaran...</div>`;
+      cpMuatDaftar_(() => {
+        const isi = document.getElementById('cpIsi');
+        isi.className = '';
+        isi.innerHTML = '<div class="no-print">' + cpSelectorHtml_('pgMuat_') + '</div><div id="cpKerja"></div>';
+        if (cpMapelAktif_()) pgMuat_(); else cpIsiInfo_();
+      });
+    }
+
+    function pgTombol_(tampil) {
+      ['pgBtnCetak', 'pgBtnSimpan'].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = tampil ? '' : 'none'; });
+    }
+
+    function pgMuat_() {
+      const m = cpMapelAktif_();
+      const box = document.getElementById('cpKerja');
+      cpIsiInfo_(); pgTombol_(false);
+      if (!m) { box.innerHTML = ''; return; }
+      box.innerHTML = '<div class="loading no-print">Memuat Program Tahunan...</div>';
+      google.script.run
+        .withSuccessHandler(data => {
+          pgState.data = data; pgState.rows = pgBangunRows_(data); pgState.filter = 'SEMUA'; cpState.dirty = false;
+          pgGambar_();
+        })
+        .withFailureHandler(err => { box.innerHTML = `<div class="card no-print" style="color:var(--danger);">Gagal memuat: ${esc(err.message)}</div>`; })
+        .getProtaData(m.mapel, m.fase);
+    }
+
+    function pgTingkatTampil_() {
+      const semua = (pgState.data && pgState.data.tingkatList) || [];
+      return pgState.filter === 'SEMUA' ? semua : semua.filter(t => t === pgState.filter);
+    }
+
+    function pgGambar_() {
+      const box = document.getElementById('cpKerja');
+      const m = cpMapelAktif_();
+      const d = pgState.data;
+      if (!box || !m || !d) return;
+      if (!d.doc.adaElemen || d.doc.totalTP === 0 || pgState.rows.length === 0) {
+        const alasan = !d.doc.adaElemen ? ['Belum ada Elemen & CP', 'elemen-cp', 'Isi Elemen & CP']
+          : d.doc.totalTP === 0 ? ['Belum ada Tujuan Pembelajaran', 'analisis-cp', 'Buka Analisis CP-TP-ATP']
+          : ['Belum ada TP yang berurutan dan berkelas. Isi No Urut dan Kelas pada TP', 'analisis-cp', 'Buka Analisis CP-TP-ATP'];
+        box.innerHTML = `<div class="card no-print" style="text-align:center; padding:40px; color:var(--text-muted);">
+          ${alasan[0]} untuk <strong>${esc(m.mapel)}</strong> (${esc(m.fase)}).
+          <div style="margin-top:14px;"><button type="button" class="btn btn-primary" onclick="selectMenu('${alasan[1]}')">${alasan[2]}</button></div></div>`;
+        pgTombol_(false);
+        return;
+      }
+      const peringatan = [];
+      if (d.tanpaKelas) peringatan.push(d.tanpaKelas + ' TP belum diberi <b>Kelas</b> sehingga belum masuk Program Tahunan. Lengkapi di <a href="#" onclick="selectMenu(\'analisis-cp\');return false;">Analisis CP-TP-ATP</a>.');
+      if (d.doc.belumUrut && d.doc.belumUrut.length) peringatan.push(d.doc.belumUrut.length + ' TP belum diberi <b>No Urut</b> sehingga belum masuk alur. Lengkapi di <a href="#" onclick="selectMenu(\'analisis-cp\');return false;">Analisis CP-TP-ATP</a>.');
+      const opsi = '<option value="SEMUA">Semua tingkat</option>' + d.tingkatList.map(t => `<option value="${esc(t)}" ${pgState.filter === t ? 'selected' : ''}>Kelas ${esc(t)}</option>`).join('');
+      box.innerHTML = `
+        ${peringatan.map(x => `<div class="card no-print" style="margin-bottom:12px; border-color:var(--peach-text); color:var(--peach-text); font-size:13px;">${x}</div>`).join('')}
+        <div class="no-print pg-filter"><label class="cp-label" for="pgFilter">Tampilkan</label>
+          <select id="pgFilter" class="form-input" onchange="pgGantiFilter_(this.value)">${opsi}</select>
+          <span class="cp-info">Satu dokumen per tingkat; ikut tercetak sesuai pilihan.</span></div>
+        ${pgTingkatTampil_().map((tk, i) => pgDokumenHtml_(tk, i)).join('')}`;
+      pgTombol_(true);
+    }
+
+    function pgGantiFilter_(v) { pgState.filter = v; pgGambar_(); }
+
+    /* ---------- bagian dokumen yang dipakai juga oleh Promes ---------- */
+    function pgMetaHtml_(pasangan) {
+      return '<div class="atp-meta">' + pasangan.map(p => `<div><strong>${esc(p[0])}</strong><span>${p[1]}</span></div>`).join('') + '</div>';
+    }
+
+    function pgGaris_(v) { return v ? esc(v) : '______________________'; }
+
+    function pgTtdHtml_(m) {
+      const s = (state.dashboard && state.dashboard.settings) || {};
+      const tgl = atpTanggal_(s.TanggalTTD);
+      const ttd = (s.TempatTTD || '_______________') + ', ' + (tgl || '___________ 20____');
+      const label = esc(m.mapel) + ' - ' + esc(m.fase.toUpperCase());
+      return `<div class="atp-ttd">
+        <div class="atp-ttd-box"><div>Mengetahui,<br>Kepala Sekolah</div><div class="sp"></div>
+          <div class="nm">${pgGaris_(s.NamaKepsek)}</div><div>NIP. ${pgGaris_(s.NIPKepsek)}</div></div>
+        <div class="atp-ttd-box"><div>${esc(ttd)}</div><div>Guru Mata Pelajaran<br>${label}</div>
+          <div class="sp">${s.TtdGuruUrl ? `<img src="${esc(s.TtdGuruUrl)}" alt="Tanda tangan guru">` : ''}</div>
+          <div class="nm">${pgGaris_(s.NamaGuru)}</div><div>NIP. ${pgGaris_(s.NIP)}</div></div>
+      </div>`;
+    }
+
+    function pgCapHtml_() {
+      const d = new Date();
+      return `<div class="atp-foot">Dokumen ini dibuat otomatis oleh ARTHA pada ${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}</div>`;
+    }
+
+    /* ---------- dokumen Prota per tingkat ---------- */
+    function pgTotal_(tingkat) {
+      const t = { ganjil: 0, genap: 0, kosong: 0 };
+      pgState.rows.filter(r => r.tingkat === tingkat).forEach(r => {
+        const n = parseInt(r.jumlahMinggu, 10) || 0;
+        if (r.semester === 'GANJIL') t.ganjil += n; else if (r.semester === 'GENAP') t.genap += n; else t.kosong += n;
+      });
+      return t;
+    }
+
+    function pgTotalHtml_(tingkat) {
+      const a = (pgState.data.alokasi || {})[tingkat] || { ganjil: 0, genap: 0, total: 0 };
+      const t = pgTotal_(tingkat);
+      const pakai = t.ganjil + t.genap + t.kosong;
+      const lebih = t.ganjil > a.ganjil || t.genap > a.genap || pakai > a.total;
+      const warna = lebih ? 'var(--danger)' : (pakai === a.total ? '#15803d' : 'var(--peach-text)');
+      const status = lebih ? 'Melebihi alokasi' : (pakai === a.total ? 'Sesuai alokasi' : 'Sisa ' + (a.total - pakai) + ' minggu');
+      return `<td colspan="4" class="pg-total-l">JUMLAH MINGGU</td>
+        <td class="pg-total-c">Ganjil: <b>${t.ganjil}</b> / ${a.ganjil}<br>Genap: <b>${t.genap}</b> / ${a.genap}</td>
+        <td class="pg-total-c" style="color:${warna}; font-size:16px; font-weight:800;">${pakai}</td>
+        <td class="pg-total-c" style="color:${warna}; font-size:11px; font-weight:700;">${status}<br><span style="color:var(--text-muted); font-weight:400;">Tersedia ${a.total} minggu${a.slb ? ' (SLB)' : ''}</span></td>`;
+    }
+
+    function pgDokumenHtml_(tingkat, urutan) {
+      const m = cpMapelAktif_();
+      const d = pgState.data;
+      const s = (state.dashboard && state.dashboard.settings) || {};
+      const baris = pgState.rows.map((r, idx) => ({ r, idx })).filter(x => x.r.tingkat === tingkat);
+      const isi = baris.map((x, n) => {
+        const r = x.r;
+        return `<tr>
+          <td class="atp-no">${n + 1}</td>
+          <td class="atp-elemen">${esc(r.elemen)}</td>
+          <td><b>${r.noUrut})</b> ${esc(r.kode)} ${esc(r.tp)}</td>
+          <td class="pg-c">${esc(r.tingkat)}</td>
+          <td class="pg-c"><select class="pg-in ${r.semester === 'GANJIL' ? 'pg-ganjil' : r.semester === 'GENAP' ? 'pg-genap' : ''}" onchange="pgSet(${x.idx}, 'semester', this.value, this)"><option value="">--</option><option value="GANJIL" ${r.semester === 'GANJIL' ? 'selected' : ''}>GANJIL</option><option value="GENAP" ${r.semester === 'GENAP' ? 'selected' : ''}>GENAP</option></select></td>
+          <td class="pg-c"><input class="pg-in" type="number" min="0" max="60" step="1" value="${esc(r.jumlahMinggu)}" oninput="pgSet(${x.idx}, 'jumlahMinggu', this.value)"></td>
+          <td class="pg-c"><input class="pg-in pg-ket" type="text" value="${esc(r.keterangan)}" oninput="pgSet(${x.idx}, 'keterangan', this.value)"></td>
+        </tr>`;
+      }).join('');
+      return `
+        <div class="atp-doc pg-doc">
+          <div class="atp-head">
+            <h2>PROGRAM TAHUNAN</h2>
+            ${pgMetaHtml_([['Satuan Pendidikan', pgGaris_(s.NamaSekolah)], ['Mata Pelajaran', esc(m.mapel) + ' - ' + esc(m.fase.toUpperCase())],
+              ['Fase', esc(m.fase)], ['Kelas / Tingkat', esc(tingkat)], ['Nama Guru', pgGaris_(s.NamaGuru)], ['NIP', pgGaris_(s.NIP)],
+              ['Tahun Ajaran', esc(s.TahunAjaranAktif || '20____/20____')]])}
+          </div>
+          <div class="atp-scroll"><table class="atp-tbl pg-tbl">
+            <thead><tr><th style="width:36px;">NO</th><th style="width:15%;">ELEMEN</th><th>ATP (ALUR TUJUAN PEMBELAJARAN)</th><th style="width:72px;">KELAS</th><th style="width:112px;">SEMESTER</th><th style="width:96px;">JUMLAH MINGGU</th><th style="width:16%;">KET</th></tr></thead>
+            <tbody>${isi}<tr class="pg-total" data-total="${esc(tingkat)}">${pgTotalHtml_(tingkat)}</tr></tbody>
+          </table></div>
+          ${pgTtdHtml_(m)}
+          ${pgCapHtml_()}
+        </div>`;
+    }
+
+    function pgSet(idx, field, val, el) {
+      const r = pgState.rows[idx];
+      if (!r) return;
+      r[field] = val;
+      cpState.dirty = true;
+      if (field === 'semester' && el) el.className = 'pg-in ' + (val === 'GANJIL' ? 'pg-ganjil' : val === 'GENAP' ? 'pg-genap' : '');
+      if (field === 'semester' || field === 'jumlahMinggu') {
+        const tr = Array.from(document.querySelectorAll('#cpKerja tr[data-total]')).find(x => x.dataset.total === r.tingkat);
+        if (tr) tr.innerHTML = pgTotalHtml_(r.tingkat);
+      }
+    }
+
+    function pgSimpan() {
+      const m = cpMapelAktif_();
+      if (!m || !pgState.data) return;
+      const btn = document.getElementById('pgBtnSimpan');
+      btn.disabled = true; btn.textContent = 'Menyimpan...';
+      const rows = pgState.rows.map(r => ({ tingkat: r.tingkat, tp: r.tp, semester: r.semester, jumlahMinggu: r.jumlahMinggu, keterangan: r.keterangan }));
+      google.script.run
+        .withSuccessHandler(res => {
+          btn.disabled = false; btn.textContent = 'Simpan Data';
+          pgState.data = res.data; pgState.rows = pgBangunRows_(res.data); cpState.dirty = false;
+          toast('Program Tahunan tersimpan (' + res.disimpan + ' baris).');
+          pgGambar_();
+        })
+        .withFailureHandler(err => {
+          btn.disabled = false; btn.textContent = 'Simpan Data';
+          angulaAlert(err.message, 'danger', 'Gagal menyimpan');
+        })
+        .saveProta(m.mapel, m.fase, rows);
+    }
+
+    window.addEventListener('beforeprint', () => {
+      if (state.currentMenu !== 'prota' && state.currentMenu !== 'promes') return;
+      let st = document.getElementById('pgPageStyle');
+      if (!st) { st = document.createElement('style'); st.id = 'pgPageStyle'; document.head.appendChild(st); }
+      st.textContent = '@media print { @page { size: A4 landscape; margin: 8mm; } }';
+    });
+    window.addEventListener('afterprint', () => {
+      const st = document.getElementById('pgPageStyle');
+      if (st) st.remove();
+    });
+</script>

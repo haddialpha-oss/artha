@@ -9,14 +9,13 @@ function parseJsonSafe_(str, fallback) {
   }
 }
 
-function getDefaultMingguEfektif(kelasId) {
-  ensureSheetsInitialized_();
-  const ss = getSpreadsheet_();
-  const settings = getSettingsMap_(ss);
-  const rm = getRombelList().find(r => r.id === kelasId) || {};
-  const t = String(rm.tingkat || '').trim().toUpperCase();
-  const js = String(rm.jenisSekolah || settings.JenisSekolah || '').trim().toLowerCase();
-  const isSLB = js.indexOf('luar biasa') !== -1 || js.indexOf('slb') !== -1;
+/**
+ * Minggu efektif bawaan menurut tingkat (murni, tanpa akses sheet). Dipakai Pengorganisasian, Prota, dan Promes.
+ * Kelas akhir (VI, IX, XII) semester genap lebih pendek; SLB tingkat atas (VII-XII) memakai 15 minggu ganjil
+ * dan 12 genap (9 untuk kelas akhir).
+ */
+function mingguEfektifDefault_(tingkat, isSLB) {
+  const t = String(tingkat || '').trim().toUpperCase();
   const isKelasAkhir = (t === 'VI' || t === '6' || t === 'IX' || t === '9' || t === 'XII' || t === '12');
   const isTingkatAtas = (
     t === 'VII' || t === '7' || t === 'VIII' || t === '8' || t === 'IX' || t === '9' ||
@@ -34,6 +33,16 @@ function getDefaultMingguEfektif(kelasId) {
     intraSem1: intraSem1,
     intraSem2: intraSem2
   };
+}
+
+function getDefaultMingguEfektif(kelasId) {
+  ensureSheetsInitialized_();
+  const ss = getSpreadsheet_();
+  const settings = getSettingsMap_(ss);
+  const rm = getRombelList().find(r => r.id === kelasId) || {};
+  const js = String(rm.jenisSekolah || settings.JenisSekolah || '').trim().toLowerCase();
+  const isSLB = js.indexOf('luar biasa') !== -1 || js.indexOf('slb') !== -1;
+  return mingguEfektifDefault_(rm.tingkat, isSLB);
 }
 
 function getPengorganisasianListMapped_(ss) {

@@ -171,12 +171,14 @@ const ATP_TINGKAT_URUT_ = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX
  *  - ATP : seluruh TP diurutkan ulang menurut No Urut TP = urutan guru mengajar di kelas (lintas elemen dan tingkat).
  * (Versi sebelumnya ikut mengurutkan elemen dan TP menurut No Urut sehingga kolom TP dan kolom ATP tampak identik.)
  *
- * - Elemen tanpa TP dan TP tanpa teks tidak dimuat; elemen yang dimuat dinomori ulang 1..n menurut urutannya.
+ * - Elemen tanpa TP dan TP tanpa teks tidak dimuat. Elemen memakai NOMOR dari Data Elemen & CP (noEl) agar kode TP
+ *   (mis. 2.10) sama di Analisis, ATP, Prota, dan Promes; bila nomor tidak diberikan, dinomori 1..n menurut urutannya.
  * - TP yang BELUM diberi No Urut tidak masuk alur (ATP) dan dilaporkan di `belumUrut`.
  */
 function atpSusun_(elemenList) {
   const els = (Array.isArray(elemenList) ? elemenList : []).map(e => ({
     elemen: String(e.elemen || ''), cp: String(e.cp || ''),
+    noElAsal: Number.isInteger(Number(e.noEl)) && Number(e.noEl) > 0 ? Number(e.noEl) : 0,
     tpList: (Array.isArray(e.tpList) ? e.tpList : [])
       .filter(t => String(t.tp || '').trim())
       .map(t => {
@@ -187,7 +189,8 @@ function atpSusun_(elemenList) {
   })).filter(e => e.tpList.length > 0);
 
   els.forEach((e, i) => {
-    e.noEl = i + 1;
+    e.noEl = e.noElAsal || (i + 1);
+    delete e.noElAsal;
     e.tpList.forEach((t, j) => {
       t.noTpDalamElemen = j + 1; t.noEl = e.noEl; t.elemen = e.elemen; t.cp = e.cp;
       t.kode = e.noEl + '.' + t.noTpDalamElemen;

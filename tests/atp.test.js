@@ -64,6 +64,13 @@ t('kode dua digit: TP ke-12 = "2.12"; TP ke-1 elemen 2 = "2.1" (tidak tertukar d
 t('kode TP tidak bergantung No Urut: TP ke-1 elemen 2 berkode 2.1 walau No Urutnya 100', d.tpList.find(x => x.tp === 'T1').noUrutTP === 100);
 t('nomor TP dalam elemen dan nomor elemen disimpan terpisah (noEl, noTpDalamElemen)', (x => x.noEl === 2 && x.noTpDalamElemen === 10)(d.tpList.find(x => x.tp === 'T10')));
 
+/* ===== nomor elemen mengikuti Data Elemen & CP (konsisten dengan kode TP di halaman Analisis) ===== */
+d = api.atpSusun_([{ noEl: 1, elemen: 'Belum ada TP', cp: 'c', tpList: [] }, { noEl: 2, elemen: 'Dua', cp: 'c', tpList: [tp('d1', 1), tp('d2', 2)] }, { noEl: 4, elemen: 'Empat', cp: 'c', tpList: [tp('e1', 3)] }]);
+t('nomor elemen dari Data Elemen & CP dipertahankan (2 dan 4, bukan dinomori ulang 1 dan 2)', d.elemenList.map(e => e.noEl).join() === '2,4');
+t('kode TP memakai nomor elemen asli (2.1, 2.2, 4.1)', d.tpList.map(x => x.kode).join() === '2.1,2.2,4.1');
+d = api.atpSusun_([el('Tanpa nomor 1', [tp('a', 1)]), el('Tanpa nomor 2', [tp('b', 2)])]);
+t('tanpa noEl: dinomori 1..n menurut urutan (kompatibel dengan perilaku sebelumnya)', d.elemenList.map(e => e.noEl).join() === '1,2');
+
 /* ===== getATPDokumen lewat sheet ===== */
 api.saveElemenCP('Matematika', 'Fase D', [{ elemen: 'Bilangan', cp: 'CP bilangan' }, { elemen: 'Geometri', cp: 'CP geometri' }, { elemen: 'Data', cp: 'CP data' }]);
 let doc = api.getATPDokumen('Matematika', 'D');

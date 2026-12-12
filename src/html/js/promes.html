@@ -1,0 +1,185 @@
+<script>
+    /* ================= PERENCANAAN: PROGRAM SEMESTER (PROMES) ================= */
+    /* Bahan: butir ATP yang di Program Tahunan diberi semester tertentu. Centang minggu pelaksanaannya.
+       Memakai cpState, pemilih mapel (elemen-cp.html), dan potongan dokumen dari prota.html. */
+    const pmState = { data: null, tingkat: '', semester: 'GANJIL', rows: [] };
+    const PM_BULAN_ = {
+      GANJIL: ['JULI', 'AGUSTUS', 'SEPTEMBER', 'OKTOBER', 'NOVEMBER', 'DESEMBER'],
+      GENAP: ['JANUARI', 'FEBRUARI', 'MARET', 'APRIL', 'MEI', 'JUNI']
+    };
+    const PM_MINGGU_ = 30;
+
+    function renderPromes() {
+      cpState.daftar = null; cpState.dirty = false; pmState.data = null; pmState.rows = []; pmState.tingkat = '';
+      document.getElementById('main').innerHTML = `
+        <div class="page-header no-print">
+          <div class="page-title">
+            <h1>Program Semester (Promes)</h1>
+            <div class="page-subtitle">Centang minggu pelaksanaan tiap butir ATP. Butir yang tampil mengikuti semester di Program Tahunan.</div>
+          </div>
+          <div class="header-actions">
+            <button type="button" class="btn btn-white" id="pmBtnCetak" style="display:none;" onclick="window.print()">${svg('printer', 15)} Cetak / PDF</button>
+            <button type="button" class="btn btn-primary" id="pmBtnSimpan" style="display:none;" onclick="pmSimpan()">Simpan Data</button>
+          </div>
+        </div>
+        <div id="cpIsi" class="loading no-print">Memuat daftar mata pelajaran...</div>`;
+      cpMuatDaftar_(() => {
+        const isi = document.getElementById('cpIsi');
+        isi.className = '';
+        isi.innerHTML = '<div class="no-print">' + cpSelectorHtml_('pmGantiMapel_') + '</div><div id="cpKerja"></div>';
+        if (cpMapelAktif_()) pmMuat_(); else cpIsiInfo_();
+      });
+    }
+
+    function pmTombol_(tampil) {
+      ['pmBtnCetak', 'pmBtnSimpan'].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = tampil ? '' : 'none'; });
+    }
+
+    function pmGantiMapel_() { pmState.tingkat = ''; pmMuat_(); }
+
+    function pmMuat_() {
+      const m = cpMapelAktif_();
+      const box = document.getElementById('cpKerja');
+      cpIsiInfo_(); pmTombol_(false);
+      if (!m) { box.innerHTML = ''; return; }
+      box.innerHTML = '<div class="loading no-print">Memuat Program Semester...</div>';
+      google.script.run
+        .withSuccessHandler(data => {
+          pmState.data = data; pmState.tingkat = data.tingkat; pmState.semester = data.semester;
+          pmState.rows = data.rows.map(r => Object.assign({}, r, { minggu: r.minggu.slice() }));
+          cpState.dirty = false;
+          pmGambar_();
+        })
+        .withFailureHandler(err => { box.innerHTML = `<div class="card no-print" style="color:var(--danger);">Gagal memuat: ${esc(err.message)}</div>`; })
+        .getPromesData(m.mapel, m.fase, pmState.tingkat, pmState.semester);
+    }
+
+    async function pmGantiKontrol_() {
+      if (cpState.dirty && !(await cpBolehTinggalkan_())) {
+        document.getElementById('pmTingkat').value = pmState.tingkat;
+        document.getElementById('pmSemester').value = pmState.semester;
+        return;
+      }
+      pmState.tingkat = document.getElementById('pmTingkat').value;
+      pmState.semester = document.getElementById('pmSemester').value;
+      pmMuat_();
+    }
+
+    /** Status satu baris: jumlah centang dibandingkan jumlah minggu di Program Tahunan. */
+    function pmKet_(cnt, pm) {
+      if (pm > 0 && cnt === pm) return '<span class="pm-ok">Sesuai</span>';
+      if (cnt < pm) return '<span class="pm-kurang">Kurang ' + (pm - cnt) + '</span>';
+      return '<span class="pm-lebih">Lebih ' + (cnt - pm) + '</span>';
+    }
+
+    function pmHitung_(r) { return r.minggu.filter(Boolean).length; }
+
+    function pmRingkasHtml_() {
+      const d = pmState.data;
+      const pakaiProta = pmState.rows.reduce((a, r) => a + (r.jumlahMingguProta || 0), 0);
+      const dicentang = pmState.rows.reduce((a, r) => a + pmHitung_(r), 0);
+      const tersedia = d.alokasi ? (pmState.semester === 'GANJIL' ? d.alokasi.ganjil : d.alokasi.genap) : 0;
+      const lebih = pakaiProta > tersedia && tersedia > 0;
+      return `Minggu efektif tersedia (semester ${pmState.semester.toLowerCase()}, kelas ${esc(pmState.tingkat)}): <b>${tersedia}</b> &bull; ` +
+        `Dialokasikan di Prota: <b style="${lebih ? 'color:var(--danger);' : ''}">${pakaiProta}</b> &bull; Dicentang di sini: <b>${dicentang}</b>` +
+        (lebih ? ' <span class="pm-lebih">Prota melebihi minggu tersedia</span>' : '');
+    }
+
+    function pmGambar_() {
+      const box = document.getElementById('cpKerja');
+      const m = cpMapelAktif_();
+      const d = pmState.data;
+      if (!box || !m || !d) return;
+      if (!d.adaElemen || d.tingkatList.length === 0) {
+        box.innerHTML = `<div class="card no-print" style="text-align:center; padding:40px; color:var(--text-muted);">
+          Belum ada ATP berkelas untuk <strong>${esc(m.mapel)}</strong> (${esc(m.fase)}). Lengkapi Elemen, TP, No Urut, dan Kelas dulu.
+          <div style="margin-top:14px;"><button type="button" class="btn btn-primary" onclick="selectMenu('analisis-cp')">Buka Analisis CP-TP-ATP</button></div></div>`;
+        return;
+      }
+      const s = (state.dashboard && state.dashboard.settings) || {};
+      const bulan = PM_BULAN_[pmState.semester];
+      const opsiTk = d.tingkatList.map(t => `<option value="${esc(t)}" ${t === pmState.tingkat ? 'selected' : ''}>Kelas ${esc(t)}</option>`).join('');
+      const kontrol = `<div class="no-print pg-filter">
+        <label class="cp-label" for="pmTingkat">Kelas</label><select id="pmTingkat" class="form-input" onchange="pmGantiKontrol_()">${opsiTk}</select>
+        <label class="cp-label" for="pmSemester">Semester</label>
+        <select id="pmSemester" class="form-input" onchange="pmGantiKontrol_()"><option value="GANJIL" ${pmState.semester === 'GANJIL' ? 'selected' : ''}>GANJIL</option><option value="GENAP" ${pmState.semester === 'GENAP' ? 'selected' : ''}>GENAP</option></select></div>`;
+      const info = [];
+      if (d.belumSemester) info.push(d.belumSemester + ' butir ATP kelas ' + esc(pmState.tingkat) + ' belum diberi semester di <a href="#" onclick="selectMenu(\'prota\');return false;">Program Tahunan</a>, jadi belum tampil di sini.');
+      if (pmState.rows.length === 0) {
+        box.innerHTML = kontrol + info.map(x => `<div class="card no-print" style="margin-bottom:12px; border-color:var(--peach-text); color:var(--peach-text); font-size:13px;">${x}</div>`).join('') +
+          `<div class="card no-print" style="text-align:center; padding:30px; color:var(--text-muted);">Tidak ada butir ATP kelas ${esc(pmState.tingkat)} yang diberi semester ${pmState.semester} di Program Tahunan.
+          <div style="margin-top:14px;"><button type="button" class="btn btn-primary" onclick="selectMenu('prota')">Buka Program Tahunan</button></div></div>`;
+        pmTombol_(false);
+        return;
+      }
+      const kelasWarna = pmState.semester === 'GANJIL' ? 'on-ganjil' : 'on-genap';
+      const baris = pmState.rows.map((r, i) => {
+        const cnt = pmHitung_(r);
+        const sel = r.minggu.map((v, w) => `<td class="pm-wk ${v ? 'on ' + kelasWarna : ''}"><input type="checkbox" ${v ? 'checked' : ''} onchange="pmToggle(${i}, ${w}, this)"></td>`).join('');
+        return `<tr data-i="${i}">
+          <td class="atp-no">${i + 1}</td><td class="atp-elemen">${esc(r.elemen)}</td>
+          <td class="pm-atp"><b>${r.noUrutTP})</b> ${esc(r.kode)} ${esc(r.tp)}</td>
+          <td class="pg-c">${esc(r.tingkat)}</td><td class="pg-c">${pmState.semester}</td>
+          <td class="pg-c">${r.jumlahMingguProta}</td><td class="pg-c pm-cnt">${cnt}</td>
+          ${sel}<td class="pg-c pm-ket">${pmKet_(cnt, r.jumlahMingguProta)}</td></tr>`;
+      }).join('');
+      // Lebar kolom WAJIB lewat <colgroup>: pada table-layout:fixed lebar dibaca dari baris judul pertama yang memuat sel bulan
+      // (colspan=5), sehingga kolom ATP dan 30 kolom minggu akan dibagi rata (ATP menjadi sangat sempit).
+      const kolom = '<colgroup><col class="pm-c-no"><col class="pm-c-el"><col class="pm-c-atp"><col class="pm-c-kls"><col class="pm-c-sem"><col class="pm-c-jml"><col class="pm-c-alk">' +
+        '<col class="pm-c-wk">'.repeat(PM_MINGGU_) + '<col class="pm-c-ket"></colgroup>';
+      const head1 = '<th rowspan="2">NO</th><th rowspan="2">ELEMEN</th><th rowspan="2">ATP</th><th rowspan="2">KELAS</th><th rowspan="2">SEMESTER</th><th rowspan="2">JUMLAH MINGGU</th><th rowspan="2">ALOKASI MINGGU</th>' +
+        bulan.map(b => `<th colspan="5" class="pm-bulan">${b}</th>`).join('') + '<th rowspan="2">KET</th>';
+      const head2 = Array.from({ length: PM_MINGGU_ }, (_, i) => `<th class="pm-mg">${(i % 5) + 1}</th>`).join('');
+      box.innerHTML = kontrol +
+        info.map(x => `<div class="card no-print" style="margin-bottom:12px; border-color:var(--peach-text); color:var(--peach-text); font-size:13px;">${x}</div>`).join('') +
+        `<div class="no-print pm-ringkas" id="pmRingkas">${pmRingkasHtml_()}</div>
+        <div class="atp-doc pg-doc">
+          <div class="atp-head">
+            <h2>PROGRAM SEMESTER</h2>
+            ${pgMetaHtml_([['Satuan Pendidikan', pgGaris_(s.NamaSekolah)], ['Mata Pelajaran', esc(m.mapel) + ' - ' + esc(m.fase.toUpperCase())],
+              ['Nama Guru', pgGaris_(s.NamaGuru)], ['Fase', esc(m.fase)], ['NIP', pgGaris_(s.NIP)], ['Kelas / Tingkat', esc(pmState.tingkat)],
+              ['Tahun Ajaran', esc(s.TahunAjaranAktif || '20____/20____')], ['Semester', pmState.semester]])}
+          </div>
+          <div class="atp-scroll"><table class="atp-tbl pm-tbl">${kolom}<thead><tr>${head1}</tr><tr>${head2}</tr></thead><tbody>${baris}</tbody></table></div>
+          ${pgTtdHtml_(m)}
+          ${pgCapHtml_()}
+        </div>`;
+      pmTombol_(true);
+    }
+
+    function pmToggle(i, w, cb) {
+      const r = pmState.rows[i];
+      if (!r) return;
+      r.minggu[w] = cb.checked;
+      cpState.dirty = true;
+      const td = cb.parentElement;
+      const kelas = pmState.semester === 'GANJIL' ? 'on-ganjil' : 'on-genap';
+      td.classList.toggle('on', cb.checked); td.classList.toggle(kelas, cb.checked);
+      const tr = cb.closest('tr');
+      const cnt = pmHitung_(r);
+      tr.querySelector('.pm-cnt').textContent = cnt;
+      tr.querySelector('.pm-ket').innerHTML = pmKet_(cnt, r.jumlahMingguProta);
+      const ring = document.getElementById('pmRingkas');
+      if (ring) ring.innerHTML = pmRingkasHtml_();
+    }
+
+    function pmSimpan() {
+      const m = cpMapelAktif_();
+      if (!m || !pmState.data) return;
+      const btn = document.getElementById('pmBtnSimpan');
+      btn.disabled = true; btn.textContent = 'Menyimpan...';
+      google.script.run
+        .withSuccessHandler(res => {
+          btn.disabled = false; btn.textContent = 'Simpan Data';
+          pmState.data = res.data; pmState.rows = res.data.rows.map(r => Object.assign({}, r, { minggu: r.minggu.slice() }));
+          cpState.dirty = false;
+          toast('Program Semester tersimpan.');
+          pmGambar_();
+        })
+        .withFailureHandler(err => {
+          btn.disabled = false; btn.textContent = 'Simpan Data';
+          angulaAlert(err.message, 'danger', 'Gagal menyimpan');
+        })
+        .savePromes(m.mapel, m.fase, pmState.tingkat, pmState.semester, pmState.rows.map(r => ({ tp: r.tp, minggu: r.minggu })));
+    }
+</script>
