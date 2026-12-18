@@ -106,20 +106,6 @@
 
     function pgGaris_(v) { return v ? esc(v) : '______________________'; }
 
-    function pgTtdHtml_(m) {
-      const s = (state.dashboard && state.dashboard.settings) || {};
-      const tgl = atpTanggal_(s.TanggalTTD);
-      const ttd = (s.TempatTTD || '_______________') + ', ' + (tgl || '___________ 20____');
-      const label = esc(m.mapel) + ' - ' + esc(m.fase.toUpperCase());
-      return `<div class="atp-ttd">
-        <div class="atp-ttd-box"><div>Mengetahui,<br>Kepala Sekolah</div><div class="sp"></div>
-          <div class="nm">${pgGaris_(s.NamaKepsek)}</div><div>NIP. ${pgGaris_(s.NIPKepsek)}</div></div>
-        <div class="atp-ttd-box"><div>${esc(ttd)}</div><div>Guru Mata Pelajaran<br>${label}</div>
-          <div class="sp">${s.TtdGuruUrl ? `<img src="${esc(s.TtdGuruUrl)}" alt="Tanda tangan guru">` : ''}</div>
-          <div class="nm">${pgGaris_(s.NamaGuru)}</div><div>NIP. ${pgGaris_(s.NIP)}</div></div>
-      </div>`;
-    }
-
     function pgCapHtml_() {
       const d = new Date();
       return `<div class="atp-foot">Dokumen ini dibuat otomatis oleh ARTHA pada ${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}</div>`;
@@ -177,7 +163,7 @@
             <thead><tr><th style="width:36px;">NO</th><th style="width:15%;">ELEMEN</th><th>ATP (ALUR TUJUAN PEMBELAJARAN)</th><th style="width:72px;">KELAS</th><th style="width:112px;">SEMESTER</th><th style="width:96px;">JUMLAH MINGGU</th><th style="width:16%;">KET</th></tr></thead>
             <tbody>${isi}<tr class="pg-total" data-total="${esc(tingkat)}">${pgTotalHtml_(tingkat)}</tr></tbody>
           </table></div>
-          ${pgTtdHtml_(m)}
+          ${ttdBlokHtml_(m, [tingkat])}
           ${pgCapHtml_()}
         </div>`;
     }

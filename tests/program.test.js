@@ -9,9 +9,7 @@ const err = f => { try { f(); return null; } catch (e) { return e.message; } };
 /* ---------- harness backend ---------- */
 const HE = ['ID','NamaMapel','Fase','NoElemen','Elemen','CP','UpdatedAt'];
 const HA = ['ID','NamaMapel','Fase','NoElemen','Elemen','CP','TP','LingkupMateri','NoUrutTP','Tingkat','UpdatedAt'];
-function mk(h) { return { h, rows: [], getLastRow() { return this.rows.length + 1; },
-  getRange(r, c, n, m) { const s = this; return { getValues: () => s.rows.slice(r - 2, r - 2 + n).map(x => x.slice(c - 1, c - 1 + m)),
-    setValues: v => v.forEach((x, i) => { s.rows[r - 2 + i] = x.slice(); }), clearContent: () => { s.rows.splice(r - 2, n); } }; } }; }
+const { mk } = require('./helpers/sheet-mock.js');
 const SH = { ElemenCP: mk(HE), AnalisisCPATP: mk(HA), ProgramTahunan: mk(['ID','NamaMapel','Fase','Tingkat','TP','Semester','JumlahMinggu','Keterangan','UpdatedAt']),
   ProgramSemester: mk(['ID','NamaMapel','Fase','Tingkat','Semester','TP','Minggu','UpdatedAt']) };
 const ROMBEL = [{ id: 'R1', namaKelas: 'XI.A', fase: 'Fase F', tingkat: 'XI', tahunAjaran: '2026/2027', jenisSekolah: 'Sekolah Reguler' }];
@@ -123,7 +121,7 @@ pm = api.getPromesData(MAPEL, 'F', 'XI', 'GANJIL');
 const kirimPm = pm.rows.map((x, i) => ({ tp: x.tp, minggu: i === 0 ? weeks(0, 1, 2) : i === 1 ? weeks(5, 6, 7) : weeks() }));
 let sp = api.savePromes(MAPEL, 'F', 'XI', 'GANJIL', kirimPm);
 t('savePromes: hanya baris yang punya centang yang disimpan (2 dari 5)', sp.disimpan === 2 && SH.ProgramSemester.rows.length === 2);
-t('savePromes: tersimpan sebagai 30 karakter 0/1', SH.ProgramSemester.rows.every(x => /^[01]{30}$/.test(x[6])) && SH.ProgramSemester.rows[0][6].slice(0, 4) === '1110');
+t('savePromes: tersimpan sebagai "w" + 30 karakter 0/1 (teks yang tidak bisa dianggap angka)', SH.ProgramSemester.rows.every(x => typeof x[6] === 'string' && /^w[01]{30}$/.test(x[6])) && SH.ProgramSemester.rows[0][6].slice(1, 5) === '1110');
 t('savePromes: terbaca kembali pada butir yang benar (butir 1: minggu 1-3; butir 2: minggu 6-8)', sp.data.rows[0].minggu.join() === weeks(0, 1, 2).join() && sp.data.rows[1].minggu.join() === weeks(5, 6, 7).join() && sp.data.rows[2].minggu.every(v => !v));
 // semester lain, tingkat lain tidak tersentuh
 api.savePromes(MAPEL, 'F', 'XI', 'GENAP', api.getPromesData(MAPEL, 'F', 'XI', 'GENAP').rows.map(x => ({ tp: x.tp, minggu: weeks(10) })));
@@ -134,7 +132,8 @@ t('menyimpan ulang XI Ganjil mengganti hanya kelompok itu (1 baris) tanpa menyen
 t('savePromes: kolom minggu bukan 30 ditolak', /harus 30/.test(err(() => api.savePromes(MAPEL, 'F', 'XI', 'GANJIL', [{ tp: 'a', minggu: [true, false] }]))));
 t('savePromes: tingkat/semester kosong atau ngawur ditolak', /tingkat/.test(err(() => api.savePromes(MAPEL, 'F', '', 'GANJIL', []))) && /GANJIL atau GENAP/.test(err(() => api.savePromes(MAPEL, 'F', 'XI', 'X', []))));
 t('savePromes: baris tanpa TP ditolak', /tidak punya TP/.test(err(() => api.savePromes(MAPEL, 'F', 'XI', 'GANJIL', [{ tp: ' ', minggu: weeks(1) }]))));
-t('promesGabungMinggu_/PecahMinggu_ bolak-balik; nilai rusak dilengkapi false', api.promesGabungMinggu_(api.promesPecahMinggu_('1'.repeat(5))).length === 30 && api.promesPecahMinggu_('1x1').slice(0, 3).join() === 'true,false,true' && api.promesPecahMinggu_(null).every(v => v === false));
+t('promesGabungMinggu_/PecahMinggu_ bolak-balik untuk bentuk sah ("w"+30 angka, atau 30 angka polos)', api.promesPecahMinggu_('w' + api.promesGabungMinggu_(weeks(0, 29))).join() === weeks(0, 29).join() && api.promesPecahMinggu_(api.promesGabungMinggu_(weeks(3))).join() === weeks(3).join());
+t('isi sel tidak sah (pendek, huruf, null, bilangan hasil konversi Sheets) dianggap KOSONG, tidak ditafsirkan sembarangan', ['1', '1x1', '', null, undefined, '1.11e+24', 1.11e24, 111000, 'w101', 'w' + '2'.repeat(30)].every(x => api.promesPecahMinggu_(x).length === 30 && api.promesPecahMinggu_(x).every(v => v === false)));
 // pindah semester di Prota: centang lama tidak muncul di semester baru
 const kirim2 = kirim.map(x => x.tp === pm.rows[0].tp && x.tingkat === 'XI' ? Object.assign({}, x, { semester: 'GENAP' }) : x);
 api.saveProta(MAPEL, 'Fase F', kirim2);

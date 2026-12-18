@@ -38,6 +38,7 @@ jadi fungsi bisa saling memanggil lintas file. Frontend dirakit dari potongan HT
 - `html/css/style.html`: seluruh CSS.
 - `html/js/peserta-mapel.html`: aturan "siapa peserta mapel" (agama, murid tertentu), cara penilaian efektif per mapel, dan peringatan peserta. Dipakai Data Kurikuler, Penilaian, dan Rapor.
 - `html/js/peran-rombel.html`: peran guru per rombel (Wali Kelas / Guru Kelas / Guru Mapel) untuk sebutan di rapor dan dokumen.
+- `html/js/ttd-dokumen.html`: blok tanda tangan bersama dokumen perencanaan (status Guru Mata Pelajaran / Guru Kelas / Wali Kelas) dan format tanggal.
 - `html/js/prota.html` + `promes.html`: Program Tahunan dan Program Semester (Promes memakai potongan dokumen dari prota.html).
 - `html/js/atp.html`: ATP Info Tabel dan Info Grafis (satu data, dua tampilan; cetak lewat window.print()).
 - `html/js/elemen-cp.html` + `analisis-cp.html`: Perencanaan Pembelajaran (berbagi `cpState`).
@@ -64,6 +65,8 @@ Semua warna utama ada di `:root` pada `src/html/css/style.html`. Ubah di sana un
 Warna hijau/merah/kuning yang tersisa sengaja dipertahankan karena bermakna status (hadir, sukses, peringatan, bahaya).
 
 ## Pengujian
+`tests/helpers/sheet-mock.js` = sheet tiruan yang MENIRU konversi otomatis Google Sheets (angka murni jadi bilangan, "1/2" jadi tanggal, "=" jadi rumus) kecuali kolom berformat teks. Semua uji yang menyentuh sheet memakainya.
+`tests/sheets-coercion.test.js` mengaudit sheet baru terhadap konversi itu.
 `tests/helpers/program-backend.js` menyediakan backend asli di atas sheet tiruan untuk uji tampilan (data PAI Fase F milik pengguna).
 ```
 npm install

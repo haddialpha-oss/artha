@@ -4,9 +4,7 @@ const fs = require('fs'), path = require('path');
 const R = path.join(__dirname, '..', '..', 'src') + '/';
 const read = f => fs.readFileSync(R + f, 'utf8');
 
-function mk(h) { return { h, rows: [], getLastRow() { return this.rows.length + 1; },
-  getRange(r, c, n, m) { const s = this; return { getValues: () => s.rows.slice(r - 2, r - 2 + n).map(x => x.slice(c - 1, c - 1 + m)),
-    setValues: v => v.forEach((x, i) => { s.rows[r - 2 + i] = x.slice(); }), clearContent: () => { s.rows.splice(r - 2, n); } }; } }; }
+const { mk } = require('./sheet-mock.js');
 
 function buat(opsi = {}) {
   const SH = {

@@ -17,7 +17,7 @@ api.saveElemenCP('IPA', 'Fase D', [{ elemen: 'Zat', cp: 'cp' }]);
 
 const calls = [];
 const server = {
-  daftar: [{ mapel: H.MAPEL, fase: 'Fase F', tingkat: ['XI', 'XII'] }, { mapel: 'Matematika', fase: 'Fase D', tingkat: ['VII'] }, { mapel: 'IPA', fase: 'Fase D', tingkat: ['VII'] }, { mapel: 'Kosong', fase: 'Fase D', tingkat: [] }],
+  daftar: [{ mapel: H.MAPEL, fase: 'Fase F', tingkat: ['XI', 'XII'], peran: { XI: 'Guru Kelas', XII: 'Guru Mapel' }, kelas: { XI: ['XI.A'], XII: ['XII.C'] } }, { mapel: 'Matematika', fase: 'Fase D', tingkat: ['VII'] }, { mapel: 'IPA', fase: 'Fase D', tingkat: ['VII'] }, { mapel: 'Kosong', fase: 'Fase D', tingkat: [] }],
   getDaftarMapelPerencanaan: () => server.daftar,
   getProtaData: (m, f) => H.clone(api.getProtaData(m, f)),
   saveProta: (m, f, rows) => { calls.push(['saveProta', m, f, rows]); return H.clone(api.saveProta(m, f, rows)); },
@@ -40,7 +40,7 @@ pasang(`
   var ALERTS = []; function angulaAlert(m, ty, ti) { ALERTS.push([m, ty, ti]); return Promise.resolve(true); }
   var KONFIRMASI = true; function angulaConfirm() { return Promise.resolve(KONFIRMASI); }
 `);
-['elemen-cp.html', 'atp.html', 'prota.html', 'promes.html'].forEach(f => pasang(strip(f)));
+['elemen-cp.html', 'peran-rombel.html', 'ttd-dokumen.html', 'atp.html', 'prota.html', 'promes.html'].forEach(f => pasang(strip(f)));
 const E = k => w.eval(k);
 const $ = s => w.document.querySelector(s), $$ = s => Array.from(w.document.querySelectorAll(s));
 const sleep = () => new Promise(r => setTimeout(r, 25));
@@ -63,6 +63,10 @@ const teks = el => el.textContent.replace(/\s+/g, ' ').trim();
   t('Prota XI: 7 butir ATP berurutan menurut No Urut dengan format "No) kode teks"', barisDoc(docs()[0]).map(tr => teks(tr.children[2])).join('|') === atpXI.join('|'));
   t('Prota XII: 7 butir ATP berurutan menurut No Urut', barisDoc(docs()[1]).map(tr => teks(tr.children[2])).join('|') === atpXII.join('|'));
   t('Prota: nomor urut baris 1..7 per dokumen; kolom kelas terisi', barisDoc(docs()[1]).map(tr => tr.children[0].textContent).join() === '1,2,3,4,5,6,7' && barisDoc(docs()[0]).every(tr => tr.children[3].textContent === 'XI'));
+  // status penugasan di tanda tangan, per tingkat
+  const ttdTeks = d => Array.from(d.querySelectorAll('.atp-ttd-box')[1].children).map(c => c.innerHTML.replace(/<br\s*\/?>/g, '\n').replace(/<[^>]+>/g, '').trim()).join('\n').split('\n').filter(x => x.trim());
+  t('Prota XI (status Guru Kelas, rombel XI.A): "Guru Kelas XI.A" tanpa nama mapel', ttdTeks(docs()[0])[1] === 'Guru Kelas XI.A' && !/Pendidikan Agama/.test(ttdTeks(docs()[0]).join(' ')));
+  t('Prota XII (status Guru Mapel): "Guru Mata Pelajaran" lalu nama mapel, tanpa akhiran FASE F', ttdTeks(docs()[1])[1] === 'Guru Mata Pelajaran' && ttdTeks(docs()[1])[2] === H.MAPEL && !/FASE/.test(ttdTeks(docs()[1]).join(' ')));
   const total = i => teks(docs()[i].querySelector('tr.pg-total'));
   t('Prota: total awal XI = "Ganjil: 0 / 20, Genap: 0 / 16", tersedia 36 minggu', /Ganjil: 0 \/ 20/.test(total(0)) && /Genap: 0 \/ 16/.test(total(0)) && /Tersedia 36 minggu/.test(total(0)));
   t('Prota: total awal XII = 20 dan 12, tersedia 32 minggu (kelas akhir)', /Ganjil: 0 \/ 20/.test(total(1)) && /Genap: 0 \/ 12/.test(total(1)) && /Tersedia 32 minggu/.test(total(1)));
@@ -139,6 +143,7 @@ const teks = el => el.textContent.replace(/\s+/g, ' ').trim();
   t('Promes: butir mengikuti No Urut dan semester Ganjil dari Prota (1,3,4,5,6); membawa jumlah minggu Prota (3)', pr().map(tr => tr.querySelector('.pm-atp b').textContent).join() === '1),3),4),5),6)' && pr().every(tr => tr.children[5].textContent === '3'));
   t('Promes: ringkasan "tersedia 20, dialokasikan di Prota 15, dicentang 0"', /tersedia[^:]*: 20/.test($('#pmRingkas').textContent) && /Prota: 15/.test($('#pmRingkas').textContent) && /Dicentang di sini: 0/.test($('#pmRingkas').textContent));
   t('Promes: butir XI yang di Prota bersemester Genap (2) tidak tampil di Ganjil; tanpa peringatan semester', !/belum diberi semester/.test($('#cpKerja').textContent));
+  t('Promes XI: tanda tangan "Guru Kelas XI.A" (status per tingkat, dari Data Kurikuler)', ttdTeks($('.pg-doc'))[1] === 'Guru Kelas XI.A');
 
   const cb = (r, k) => pr()[r].querySelectorAll('input[type=checkbox]')[k];
   const klik = (el, v) => { el.checked = v; el.dispatchEvent(new w.Event('change', { bubbles: true })); };
@@ -167,8 +172,18 @@ const teks = el => el.textContent.replace(/\s+/g, ' ').trim();
   klik(cb(0, 0), false); E('cpState.dirty = false');
   ubah($('#pmTingkat'), 'XII', 'change'); await sleep();
   t('Promes: ganti ke kelas XII (Genap): 5 butir XII; ringkasan memakai alokasi XII (genap 12)', pr().length === 5 && /tersedia[^:]*: 12/.test($('#pmRingkas').textContent));
+  t('Promes XII: tanda tangan berubah mengikuti status tingkat XII ("Guru Mata Pelajaran" + mapel)', ttdTeks($('.pg-doc'))[1] === 'Guru Mata Pelajaran' && ttdTeks($('.pg-doc'))[2] === H.MAPEL);
   ubah($('#pmSemester'), 'GANJIL', 'change'); await sleep(); ubah($('#pmTingkat'), 'XI', 'change'); await sleep();
   t('Promes: kembali ke XI Ganjil, centang yang tadi disimpan muncul lagi (butir 1: 3 centang; butir 2: 3 centang)', pr().length === 5 && pr()[0].querySelectorAll('input:checked').length === 3 && pr()[1].querySelectorAll('input:checked').length === 3 && ketTeks(0) === 'Sesuai');
+
+  // data centang lama yang rusak (bilangan hasil konversi Sheets) dilaporkan, tidak ditampilkan di tempat yang salah
+  const tpRusak = api.getPromesData(H.MAPEL, 'Fase F', 'XI', 'GANJIL').rows[4].tp;
+  SH.ProgramSemester.rows.push(['PSM-lama', H.MAPEL, 'Fase F', 'XI', 'GANJIL', tpRusak, 1.11e24, 'x']);
+  E('pmMuat_()'); await sleep();
+  t('Promes: baris centang lama yang rusak -> peringatan "1 baris centang ... dikosongkan", butirnya tampil tanpa centang', /1 baris centang yang tersimpan sebelum perbaikan penyimpanan tidak dapat dibaca/.test($('#cpKerja').textContent) && pr()[4].querySelectorAll('input:checked').length === 0);
+  klik(cb(4, 9), true);
+  E('pmSimpan()'); await sleep();
+  t('Promes: setelah disimpan ulang peringatan hilang dan centang baru tersimpan di minggu 10', !/sebelum perbaikan penyimpanan/.test($('#cpKerja').textContent) && cb(4, 9).checked === true && pr()[4].querySelectorAll('input:checked').length === 1);
 
   // guard saat dirty
   klik(cb(2, 0), true);

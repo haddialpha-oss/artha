@@ -6,7 +6,10 @@
 const PROGRAM_TAHUNAN_HEADERS_ = ['ID', 'NamaMapel', 'Fase', 'Tingkat', 'TP', 'Semester', 'JumlahMinggu', 'Keterangan', 'UpdatedAt'];
 const PROGRAM_SEMESTER_HEADERS_ = ['ID', 'NamaMapel', 'Fase', 'Tingkat', 'Semester', 'TP', 'Minggu', 'UpdatedAt'];
 const PROGRAM_SEMESTER_LIST_ = ['GANJIL', 'GENAP'];
+const PROTA_TEKS_ = [1, 2, 3, 4, 5, 6, 8, 9];              // JumlahMinggu (7) tetap angka
+const PROMES_TEKS_ = [1, 2, 3, 4, 5, 6, 7, 8];             // semua teks, termasuk Minggu
 const PROMES_JUMLAH_MINGGU_ = 30;       // 6 bulan x 5 minggu
+const PROMES_AWALAN_ = 'w';             // "w" + 30 angka 0/1. Angka murni dibaca Sheets sebagai bilangan (nol di depan hilang).
 const PROTA_MINGGU_MAKS_ = 60;
 
 function programKunciTP_(tingkat, tp) {
@@ -97,21 +100,34 @@ function saveProta(mapel, fase, rows) {
     if (!m || !/^Fase [A-F]$/.test(f)) throw new Error('Pilih mata pelajaran dan fase terlebih dahulu.');
     const baru = protaSiapkanBaris_(m, f, rows, new Date().toISOString(), Date.now());
     const sh = getOrCreateSheet_(getSpreadsheet_(), SHEET_NAMES.PROGRAM_TAHUNAN, PROGRAM_TAHUNAN_HEADERS_);
-    replaceRowsByKey_(sh, PROGRAM_TAHUNAN_HEADERS_.length, row => eqNorm_(row[1], m) && faseKode_(row[2]) === f, baru);
+    replaceRowsByKey_(sh, PROGRAM_TAHUNAN_HEADERS_.length, row => eqNorm_(row[1], m) && faseKode_(row[2]) === f, baru, PROTA_TEKS_);
     return { disimpan: baru.length, data: getProtaData(m, f) };
   });
 }
 
 /* ---------------- Promes ---------------- */
 
-/** '0101...' (30 karakter) -> [false, true, ...] (30 boolean). Nilai rusak/pendek dilengkapi false. */
+/**
+ * Isi sel Minggu yang sah: "w" + 30 angka 0/1 (bentuk baru) atau 30 angka 0/1 polos (bila tidak sempat diubah jadi bilangan).
+ * Selain itu (mis. 1.11e+24 hasil konversi Sheets pada versi sebelumnya) TIDAK sah: nol di depannya sudah hilang
+ * sehingga posisi minggunya tidak bisa dipulihkan.
+ */
+function promesMingguSah_(s) {
+  const str = String(s == null ? '' : s).trim();
+  if (new RegExp('^' + PROMES_AWALAN_ + '[01]{' + PROMES_JUMLAH_MINGGU_ + '}$').test(str)) return str.slice(PROMES_AWALAN_.length);
+  if (new RegExp('^[01]{' + PROMES_JUMLAH_MINGGU_ + '}$').test(str)) return str;
+  return '';
+}
+
+/** Isi sel Minggu -> 30 boolean. Isi tidak sah dianggap kosong (semua false), bukan ditafsirkan sembarangan. */
 function promesPecahMinggu_(s) {
-  const str = String(s == null ? '' : s);
+  const bits = promesMingguSah_(s);
   const out = [];
-  for (let i = 0; i < PROMES_JUMLAH_MINGGU_; i++) out.push(str.charAt(i) === '1');
+  for (let i = 0; i < PROMES_JUMLAH_MINGGU_; i++) out.push(bits.charAt(i) === '1');
   return out;
 }
 
+/** 30 boolean -> 30 karakter 0/1 (tanpa awalan; awalan ditambahkan saat menulis ke sheet). */
 function promesGabungMinggu_(arr) {
   let s = '';
   for (let i = 0; i < PROMES_JUMLAH_MINGGU_; i++) {
@@ -136,9 +152,14 @@ function getPromesData(mapel, fase, tingkat, semester) {
   const protaPeta = {};
   p.saved.forEach(s => { protaPeta[programKunciTP_(s.tingkat, s.tp)] = s; });
   const minggu = {};
+  let centangRusak = 0;
   readSheetObjects_(getSpreadsheet_(), SHEET_NAMES.PROGRAM_SEMESTER, PROGRAM_SEMESTER_HEADERS_)
     .filter(r => cpCocok_(r, mapel, fase) && eqNorm_(r.Tingkat, tk) && programSemesterValid_(r.Semester) === sem)
-    .forEach(r => { minggu[normStr_(r.TP)] = String(r.Minggu || ''); });
+    .forEach(r => {
+      const raw = String(r.Minggu == null ? '' : r.Minggu);
+      minggu[normStr_(r.TP)] = raw;
+      if (raw.trim() !== '' && promesMingguSah_(raw) === '') centangRusak += 1;
+    });
 
   const items = p.doc.atpList.filter(t => t.tingkat === tk);
   const rows = [];
@@ -155,7 +176,7 @@ function getPromesData(mapel, fase, tingkat, semester) {
   });
   return {
     mapel: String(mapel || ''), fase: faseKode_(fase), tingkat: tk, semester: sem,
-    tingkatList: p.tingkatList, rows: rows, belumSemester: belumSemester, totalATP: items.length,
+    tingkatList: p.tingkatList, rows: rows, belumSemester: belumSemester, totalATP: items.length, centangRusak: centangRusak,
     adaElemen: p.doc.adaElemen, alokasi: p.alokasi[tk] || null
   };
 }
@@ -177,7 +198,7 @@ function promesSiapkanBaris_(mapel, fase, tingkat, semester, rows, now, stamp) {
     const s = promesGabungMinggu_(r.minggu);
     if (s.indexOf('1') === -1) return;
     n += 1;
-    out.push(['PSM-' + stamp + '-' + n, mapel, fase, tingkat, semester, tp, s, now]);
+    out.push(['PSM-' + stamp + '-' + n, mapel, fase, tingkat, semester, tp, PROMES_AWALAN_ + s, now]);
   });
   return out;
 }
@@ -195,7 +216,7 @@ function savePromes(mapel, fase, tingkat, semester, rows) {
     const baru = promesSiapkanBaris_(m, f, tk, sem, rows, new Date().toISOString(), Date.now());
     const sh = getOrCreateSheet_(getSpreadsheet_(), SHEET_NAMES.PROGRAM_SEMESTER, PROGRAM_SEMESTER_HEADERS_);
     replaceRowsByKey_(sh, PROGRAM_SEMESTER_HEADERS_.length,
-      row => eqNorm_(row[1], m) && faseKode_(row[2]) === f && eqNorm_(row[3], tk) && programSemesterValid_(row[4]) === sem, baru);
+      row => eqNorm_(row[1], m) && faseKode_(row[2]) === f && eqNorm_(row[3], tk) && programSemesterValid_(row[4]) === sem, baru, PROMES_TEKS_);
     return { disimpan: baru.length, data: getPromesData(m, f, tk, sem) };
   });
 }

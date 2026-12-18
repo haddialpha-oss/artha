@@ -248,13 +248,18 @@ function readSheetObjects_(ss, sheetName, headers) {
 /**
  * Ganti sekumpulan baris pada sheet: baris yang cocok `isTarget(row)` dibuang, `baru` ditambahkan.
  * Ditulis dalam SATU setValues (bukan hapus-lalu-tulis) agar data tidak hilang bila penulisan gagal.
+ * teksKolom = nomor kolom (mulai 1) yang WAJIB teks. Formatnya diset ke teks SEBELUM diisi: tanpa itu Google Sheets
+ * menganggap "000123" sebagai angka 123 (nol di depan hilang), "1/2" sebagai tanggal, dan "=..." sebagai rumus.
  */
-function replaceRowsByKey_(sh, lebar, isTarget, baru) {
+function replaceRowsByKey_(sh, lebar, isTarget, baru, teksKolom) {
   const last = sh.getLastRow();
   const lama = last > 1 ? sh.getRange(2, 1, last - 1, lebar).getValues() : [];
   const sisa = lama.filter(r => !isTarget(r));
   const semua = sisa.concat(baru);
-  if (semua.length > 0) sh.getRange(2, 1, semua.length, lebar).setValues(semua);
+  if (semua.length > 0) {
+    (teksKolom || []).forEach(c => sh.getRange(2, c, semua.length, 1).setNumberFormat('@'));
+    sh.getRange(2, 1, semua.length, lebar).setValues(semua);
+  }
   if (lama.length > semua.length) {
     sh.getRange(semua.length + 2, 1, lama.length - semua.length, lebar).clearContent();
   }

@@ -5,6 +5,8 @@
 const ELEMEN_CP_HEADERS_ = ['ID', 'NamaMapel', 'Fase', 'NoElemen', 'Elemen', 'CP', 'UpdatedAt'];
 const ANALISIS_CP_HEADERS_ = ['ID', 'NamaMapel', 'Fase', 'NoElemen', 'Elemen', 'CP', 'TP', 'LingkupMateri', 'NoUrutTP', 'Tingkat', 'UpdatedAt'];
 const ELEMEN_CP_MAKS_ = 10;
+const ELEMEN_CP_TEKS_ = [1, 2, 3, 5, 6, 7];                 // kolom NoElemen (4) tetap angka
+const ANALISIS_CP_TEKS_ = [1, 2, 3, 5, 6, 7, 8, 10, 11];    // kolom NoElemen (4) dan NoUrutTP (9) tetap angka
 
 function cpCocok_(row, mapel, fase) {
   return eqNorm_(row.NamaMapel, mapel) && faseKode_(row.Fase) === faseKode_(fase);
@@ -13,7 +15,10 @@ function cpCocok_(row, mapel, fase) {
 /** Daftar (mapel, fase) yang bisa direncanakan = mapel Intrakurikuler di Data Kurikuler, sesuai urutan input. */
 function getDaftarMapelPerencanaan() {
   ensureSheetsInitialized_();
-  const items = getKurikulerItemsMapped_(getSpreadsheet_());
+  const ss = getSpreadsheet_();
+  const items = getKurikulerItemsMapped_(ss);
+  const rombelList = getRombelList();
+  const taAktif = String((getSettingsMap_(ss) || {}).TahunAjaranAktif || '').trim();
   const out = [];
   const idx = {};
   items.forEach(it => {
@@ -23,11 +28,17 @@ function getDaftarMapelPerencanaan() {
     if (!nama || !/^Fase [A-F]$/.test(fase)) return;
     const key = normStr_(nama) + '|' + fase;
     if (!idx[key]) {
-      idx[key] = { mapel: nama, fase: fase, tingkat: [], guru: String(it.guruMapel || '') };
+      idx[key] = { mapel: nama, fase: fase, tingkat: [], guru: String(it.guruMapel || ''), peran: {}, kelas: {} };
       out.push(idx[key]);
     }
     const t = String(it.tingkat || '').trim();
     if (t && idx[key].tingkat.indexOf(t) === -1) idx[key].tingkat.push(t);
+    // Status penugasan guru dan nama rombel per tingkat (untuk kolom tanda tangan dokumen). Rombel dibatasi pada tahun ajaran aktif bila ada.
+    idx[key].peran[t] = String(it.peranGuru || '');
+    let kls = kurikulerRombelTertaut_(it, rombelList);
+    const klsTA = kls.filter(r => String(r.tahunAjaran || '').trim() === taAktif);
+    if (taAktif && klsTA.length > 0) kls = klsTA;
+    idx[key].kelas[t] = kls.map(r => String(r.namaKelas || '')).filter(Boolean);
   });
   // Urutan = urutan guru menginput di Data Kurikuler (urutan baris), dikelompokkan per fase A-F.
   // sort() pada JS stabil, jadi urutan input dalam satu fase tetap terjaga.
@@ -63,7 +74,7 @@ function saveElemenCP(mapel, fase, list) {
     const stamp = Date.now();
     const baru = bersih.map((e, i) => ['ECP-' + stamp + '-' + (i + 1), m, f, i + 1, e.elemen, e.cp, now]);
     const sh = getOrCreateSheet_(getSpreadsheet_(), SHEET_NAMES.ELEMEN_CP, ELEMEN_CP_HEADERS_);
-    replaceRowsByKey_(sh, ELEMEN_CP_HEADERS_.length, row => eqNorm_(row[1], m) && faseKode_(row[2]) === f, baru);
+    replaceRowsByKey_(sh, ELEMEN_CP_HEADERS_.length, row => eqNorm_(row[1], m) && faseKode_(row[2]) === f, baru, ELEMEN_CP_TEKS_);
     return { items: getElemenCP(m, f) };
   });
 }
@@ -153,7 +164,7 @@ function saveAnalisisCP(mapel, fase, groups) {
     if (!m || !/^Fase [A-F]$/.test(f)) throw new Error('Pilih mata pelajaran dan fase terlebih dahulu.');
     const baru = cpSiapkanBarisAnalisis_(m, f, groups, new Date().toISOString(), Date.now());
     const sh = getOrCreateSheet_(getSpreadsheet_(), SHEET_NAMES.ANALISIS_CP, ANALISIS_CP_HEADERS_);
-    replaceRowsByKey_(sh, ANALISIS_CP_HEADERS_.length, row => eqNorm_(row[1], m) && faseKode_(row[2]) === f, baru);
+    replaceRowsByKey_(sh, ANALISIS_CP_HEADERS_.length, row => eqNorm_(row[1], m) && faseKode_(row[2]) === f, baru, ANALISIS_CP_TEKS_);
     return { count: baru.length, data: getAnalisisCP(m, f) };
   });
 }

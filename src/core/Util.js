@@ -59,3 +59,16 @@ function faseHuruf_(v) {
   const m = faseKode_(v).match(/^Fase ([A-F])$/);
   return m ? m[1] : String(v == null ? '' : v).trim();
 }
+
+/** Rombel yang tertaut ke satu item kurikuler (aturan fase/tingkat sama dengan RombelTerkait). */
+function kurikulerRombelTertaut_(item, rombelList) {
+  const f = String(item.fase || '').trim().toLowerCase();
+  const tk = String(item.tingkat || '').trim().toLowerCase();
+  return rombelList.filter(rm => {
+    const rf = String(rm.fase || '').trim().toLowerCase();
+    const rt = String(rm.tingkat || '').trim().toLowerCase();
+    if (f && tk) return rf === f && rt === tk;
+    if (tk) return rt === tk;
+    return rf === f;
+  });
+}

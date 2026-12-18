@@ -424,6 +424,15 @@
               <option value="NilaiAkhir">Nilai akhir saja: nilai dan deskripsi dari guru lain</option>
             </select>
           </div>
+          <div class="form-group full">
+            <label class="form-label">Status Penugasan Saya</label>
+            <select id="krkPeran" class="form-input">
+              <option value="Guru Mapel">Guru Mata Pelajaran</option>
+              <option value="Guru Kelas">Guru Kelas</option>
+              <option value="Wali Kelas">Wali Kelas</option>
+            </select>
+            <div class="krk-hint">Tampil di kolom tanda tangan dokumen perencanaan (ATP, Prota, Promes). Nilai awal mengikuti Penugasan Bawaan di Profil.</div>
+          </div>
 
           <div class="form-group full">
             <label class="form-label">Rombel Terkait (Otomatis Sesuai Fase & Tingkat)</label>
@@ -450,6 +459,7 @@
         }
         // Peserta & cara penilaian. Data lama (kosong) mengikuti setelan Penugasan yang berlaku sekarang.
         const penugasan = String(((state.dashboard && state.dashboard.settings) || {}).Penugasan || '').toLowerCase();
+        document.getElementById('krkPeran').value = (existing && existing.peranGuru) || peranBawaan_((state.dashboard && state.dashboard.settings) || {});
         document.getElementById('krkCaraNilai').value = (existing && existing.caraPenilaian) || (existing && penugasan === 'wali kelas' ? 'NilaiAkhir' : 'TP');
         if (existing) {
           document.getElementById('krkPesertaMode').value = existing.pesertaMode || 'Semua';
@@ -742,6 +752,7 @@
         pesertaMode: document.getElementById('krkPesertaMode') ? document.getElementById('krkPesertaMode').value : 'Semua',
         pesertaAgama: document.getElementById('krkPesertaAgama') ? document.getElementById('krkPesertaAgama').value : '',
         caraPenilaian: document.getElementById('krkCaraNilai') ? document.getElementById('krkCaraNilai').value : '',
+        peranGuru: document.getElementById('krkPeran') ? document.getElementById('krkPeran').value : '',
         catatan: document.getElementById('krkCatatan') ? document.getElementById('krkCatatan').value : ''
       };
 

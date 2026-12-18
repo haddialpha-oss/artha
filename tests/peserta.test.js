@@ -9,14 +9,7 @@ const err = f => { try { f(); return null; } catch (e) { return e.message; } };
 /* ---------- harness backend: banyak sheet ---------- */
 const HK = ['ID','Jenis','Fase','Tingkat','NamaKurikuler','Kode','GuruMapel','AlokasiIntra','AlokasiKoku','TotalJP','KKTP','RombelTerkait','Catatan','UpdatedAt','MenitPerJP','JPPerMinggu','MenitPerPertemuan','JPPerPertemuan','PesertaMode','PesertaAgama','CaraPenilaian'];
 const HP = ['ID','KurikulerID','KelasID','MuridID','UpdatedAt'];
-function mk(h) { return { h, rows: [],
-  getLastRow() { return this.rows.length + 1; },
-  getRange(r, c, n, m) { const s = this; return {
-    getValues: () => s.rows.slice(r - 2, r - 2 + n).map(x => x.slice(c - 1, c - 1 + m)),
-    setValues: v => v.forEach((x, i) => { s.rows[r - 2 + i] = x.slice(); }),
-    clearContent: () => { s.rows.splice(r - 2, n); } }; },
-  appendRow(x) { this.rows.push(x.slice()); },
-  deleteRow(r) { this.rows.splice(r - 2, 1); } }; }
+const { mk } = require('./helpers/sheet-mock.js');
 const SHEETS = { Kurikuler: mk(HK), PesertaMapel: mk(HP), MasterMapel: mk(['ID', 'NamaMapel', 'Kategori', 'Sumber']) };
 const ROMBEL = [
   { id: 'R7A', namaKelas: '7A', fase: 'Fase D', tingkat: 'VII', tahunAjaran: '2026/2027' },
@@ -42,7 +35,8 @@ const TA_AKTIF = { v: '2026/2027' };
 const dbSrc = read('core/Database.js').match(/function replaceRowsByKey_[\s\S]*$/)[0];
 const api = new Function('SHEETS', 'ROMBEL', 'MURID', 'TA_AKTIF',
   ctxSrc + read('core/Util.js') + read('modul/Kurikuler.js') + dbSrc +
-  ';return { saveKurikuler, deleteKurikuler, getKurikulerItemsMapped_, getKalonPesertaMapel, savePesertaMapel, getKurikulerData };')(SHEETS, ROMBEL, MURID, TA_AKTIF);
+  ';return { saveKurikuler, deleteKurikuler, getKurikulerItemsMapped_, getKalonPesertaMapel, savePesertaMapel, getKurikulerData, KURIKULER_HEADERS_ };')(SHEETS, ROMBEL, MURID, TA_AKTIF);
+HK.length = 0; api.KURIKULER_HEADERS_.forEach(x => HK.push(x));
 const reset = () => { SHEETS.Kurikuler.rows.length = 0; SHEETS.PesertaMapel.rows.length = 0; };
 const dasar = { jenis: 'Intrakurikuler', fase: 'Fase D', namaKurikuler: 'Pendidikan Agama Kristen dan Budi Pekerti', kode: 'PAK', alokasiIntra: 100 };
 const item0 = () => api.getKurikulerItemsMapped_({}, ROMBEL)[0];
@@ -64,6 +58,16 @@ t('Kokurikuler: peserta dan cara penilaian dipaksa default (tak bermakna)', it.p
 reset();
 api.saveKurikuler({ ...dasar, id: '', tingkatList: ['VII', 'VIII'], pesertaMode: 'Agama', pesertaAgama: 'Kristen' });
 t('banyak tingkat: tiap baris membawa peserta agama yang sama', api.getKurikulerItemsMapped_({}, ROMBEL).every(x => x.pesertaMode === 'Agama' && x.pesertaAgama === 'Kristen'));
+
+/* ---------- ID murid berupa angka murni dengan nol di depan (mis. NISN) ---------- */
+MURID.push({ id: '0012345', kelasId: 'R7A', namaPesertaDidik: 'Fani', agama: 'Islam', statusMurid: 'Aktif' });
+reset();
+api.saveKurikuler({ ...dasar, namaKurikuler: 'Pilihan Musik', id: '', tingkatList: ['VII'], pesertaMode: 'Tertentu' });
+const kidAngka = item0().id;
+api.savePesertaMapel(kidAngka, [{ kelasId: 'R7A', muridIds: ['0012345', 'M1'] }]);
+t('ID murid "0012345" (angka murni, nol di depan) tersimpan sebagai teks dan tidak berubah jadi 12345', SHEETS.PesertaMapel.rows.some(x => x[3] === '0012345') && SHEETS.PesertaMapel.rows.every(x => typeof x[3] === 'string'));
+t('murid ber-ID angka murni tetap tercentang saat dimuat ulang', api.getKalonPesertaMapel(kidAngka).kelas[0].murid.find(m => m.id === '0012345').dipilih === true);
+MURID.pop();
 
 /* ---------- peserta tertentu ---------- */
 reset();

@@ -9,9 +9,7 @@ const t = (n, c) => { c ? ok++ : (gagal++, console.log('GAGAL:', n)); };
 /* ---------- harness backend ---------- */
 const HE = ['ID','NamaMapel','Fase','NoElemen','Elemen','CP','UpdatedAt'];
 const HA = ['ID','NamaMapel','Fase','NoElemen','Elemen','CP','TP','LingkupMateri','NoUrutTP','Tingkat','UpdatedAt'];
-function mk(h) { return { h, rows: [], getLastRow() { return this.rows.length + 1; },
-  getRange(r, c, n, m) { const s = this; return { getValues: () => s.rows.slice(r - 2, r - 2 + n).map(x => x.slice(c - 1, c - 1 + m)),
-    setValues: v => v.forEach((x, i) => { s.rows[r - 2 + i] = x.slice(); }), clearContent: () => { s.rows.splice(r - 2, n); } }; } }; }
+const { mk } = require('./helpers/sheet-mock.js');
 const SH = { ElemenCP: mk(HE), AnalisisCPATP: mk(HA) };
 const ctx = `
 const SHEET_NAMES = { ELEMEN_CP: 'ElemenCP', ANALISIS_CP: 'AnalisisCPATP' };
@@ -107,7 +105,7 @@ pasang(`
   function svg(n) { return '<i>' + n + '</i>'; } function toast() {} var MENU_DIPILIH = []; function selectMenu(id) { MENU_DIPILIH.push(id); }
   function angulaConfirm() { return Promise.resolve(true); } function angulaAlert() { return Promise.resolve(true); }
 `);
-pasang(strip('elemen-cp.html')); pasang(strip('atp.html'));
+pasang(strip('elemen-cp.html')); pasang(strip('peran-rombel.html')); pasang(strip('ttd-dokumen.html')); pasang(strip('atp.html'));
 const $ = s => w.document.querySelector(s), $$ = s => Array.from(w.document.querySelectorAll(s));
 const sleep = () => new Promise(r => setTimeout(r, 20));
 const pilih = async () => { const s = $('#cpPilih'); s.value = 'Matematika|Fase D'; s.dispatchEvent(new w.Event('change')); await sleep(); };
@@ -134,6 +132,17 @@ const buatDoc = (els, extra = {}) => Object.assign(api.atpSusun_(els), { mapel: 
   const ttd = $('.atp-ttd').textContent;
   t('tabel: tanda tangan: kepala sekolah, guru, "Bukittinggi, 7 Desember 2026"', /Dra\. Siti/.test(ttd) && /NIP\. 1970/.test(ttd) && /Bukittinggi, 7 Desember 2026/.test(ttd) && /Budi Santoso/.test(ttd));
   t('tabel: tanpa peringatan bila data lengkap', !/belum diberi No Urut/.test($('#cpKerja').textContent) && !/sudah tidak ada di Data Elemen/.test($('#cpKerja').textContent));
+  // status penugasan di tanda tangan ATP
+  const ttdGuru = () => Array.from($$('.atp-ttd-box')[1].children).map(c => c.innerHTML.replace(/<br\s*\/?>/g, '\n').replace(/<[^>]+>/g, '').trim()).join('\n').split('\n').filter(x => x.trim());
+  t('ATP tanpa info status mapel -> mengikuti Penugasan Bawaan (Guru Kelas) tanpa nama rombel', ttdGuru()[1] === 'Guru Kelas');
+  server.daftar = [{ mapel: 'Matematika', fase: 'Fase D', tingkat: ['VII', 'VIII'], peran: { VII: 'Guru Kelas', VIII: 'Guru Kelas' }, kelas: { VII: ['7A'], VIII: ['8A'] } }];
+  w.eval("renderATPTabel()"); await sleep(); await pilih();
+  t('ATP Guru Kelas pada dua tingkat -> "Guru Kelas 7A, 8A"', ttdGuru()[1] === 'Guru Kelas 7A, 8A');
+  server.daftar = [{ mapel: 'Matematika', fase: 'Fase D', tingkat: ['VII', 'VIII'], peran: { VII: 'Guru Kelas', VIII: 'Guru Mapel' }, kelas: { VII: ['7A'], VIII: ['8A'] } }];
+  w.eval("renderATPTabel()"); await sleep(); await pilih();
+  t('ATP dengan status berbeda antar tingkat -> netral: "Guru Mata Pelajaran" + nama mapel', ttdGuru()[1] === 'Guru Mata Pelajaran' && ttdGuru()[2] === 'Matematika');
+  server.daftar = [{ mapel: 'Matematika', fase: 'Fase D', tingkat: ['VII', 'VIII'] }];
+  w.eval("renderATPTabel()"); await sleep(); await pilih();
   t('tabel: elemen kontrol (selector, tombol) bertanda no-print agar tidak ikut tercetak', !!$('.page-header.no-print') && !!$('#cpIsi > .no-print'));
 
   // peringatan

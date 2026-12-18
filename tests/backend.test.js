@@ -2,10 +2,7 @@ const fs=require('fs');const R=require('path').join(__dirname,'..','src')+'/';
 // ---- GAS tiruan
 const H_E=['ID','NamaMapel','Fase','NoElemen','Elemen','CP','UpdatedAt'];
 const H_A=['ID','NamaMapel','Fase','NoElemen','Elemen','CP','TP','LingkupMateri','NoUrutTP','Tingkat','UpdatedAt'];
-function mkSheet(h){return{h,rows:[],getLastRow(){return this.rows.length+1},getRange(r,c,n,m){const s=this;return{
- getValues:()=>s.rows.slice(r-2,r-2+n).map(x=>x.slice(c-1,c-1+m)),
- setValues:v=>{v.forEach((x,i)=>s.rows[r-2+i]=x.slice())},
- clearContent:()=>{s.rows.splice(r-2,n)}}}}}
+const { mk: mkSheet } = require('./helpers/sheet-mock.js');
 const SH={ElemenCP:mkSheet(H_E),AnalisisCPATP:mkSheet(H_A)};
 const src=['core/Util.js','modul/PerencanaanCP.js'].map(f=>fs.readFileSync(R+f,'utf8')).join('\n')
  + fs.readFileSync(R+'core/Database.js','utf8').match(/function replaceRowsByKey_[\s\S]*$/)[0];
@@ -16,6 +13,8 @@ function ensureSheetsInitialized_(){} function getSpreadsheet_(){return {}}
 function getOrCreateSheet_(ss,name){return SH[name]}
 function readSheetObjects_(ss,name,h){const s=SH[name];return s.rows.map(r=>{const o={};s.h.forEach((k,i)=>o[k]=r[i]);return o})}
 function getKurikulerItemsMapped_(){return KUR}
+function getRombelList(){return []}
+function getSettingsMap_(){return {}}
 `;
 const KUR=[{jenis:'Intrakurikuler',namaKurikuler:'Matematika',fase:'Fase C',tingkat:'V',guruMapel:'Budi'},
  {jenis:'Intrakurikuler',namaKurikuler:'Matematika',fase:'Fase C',tingkat:'VI'},

@@ -9,8 +9,12 @@ const KURIKULER_HEADERS_ = [
   'GuruMapel', 'AlokasiIntra', 'AlokasiKoku', 'TotalJP', 'KKTP',
   'RombelTerkait', 'Catatan', 'UpdatedAt',
   'MenitPerJP', 'JPPerMinggu', 'MenitPerPertemuan', 'JPPerPertemuan',
-  'PesertaMode', 'PesertaAgama', 'CaraPenilaian'
+  'PesertaMode', 'PesertaAgama', 'CaraPenilaian', 'PeranGuru'
 ];
+
+// Status penugasan guru pada mapel ini; tampil di kolom tanda tangan dokumen perencanaan (ATP, Prota, Promes).
+// Kosong (data lama) = ikuti Penugasan Bawaan di Profil.
+const PERAN_GURU_ = ['Guru Mapel', 'Guru Kelas', 'Wali Kelas'];
 
 // Peserta mapel: siapa saja murid di kelas yang mengikuti mapel ini.
 //   Semua    = seluruh murid kelas (default)
@@ -21,6 +25,7 @@ const PESERTA_MODE_ = ['Semua', 'Agama', 'Tertentu'];
 const AGAMA_DAFTAR_ = ['Islam', 'Kristen', 'Katolik', 'Buddha', 'Hindu', 'Khonghucu', 'Kepercayaan'];
 const CARA_NILAI_ = ['TP', 'NilaiAkhir'];
 const PESERTA_MAPEL_HEADERS_ = ['ID', 'KurikulerID', 'KelasID', 'MuridID', 'UpdatedAt'];
+const PESERTA_MAPEL_TEKS_ = [1, 2, 3, 4, 5];   // semua kolom teks (ID murid bisa berupa angka murni)
 
 function getKurikulerItemsMapped_(ss, rombelList) {
   const rombels = rombelList || getRombelList();
@@ -79,7 +84,8 @@ function getKurikulerItemsMapped_(ss, rombelList) {
       menitPerMinggu: menitJp * jpMinggu,
       pesertaMode: PESERTA_MODE_.indexOf(String(r.PesertaMode || '')) !== -1 ? String(r.PesertaMode) : 'Semua',
       pesertaAgama: AGAMA_DAFTAR_.indexOf(String(r.PesertaAgama || '')) !== -1 ? String(r.PesertaAgama) : '',
-      caraPenilaian: CARA_NILAI_.indexOf(String(r.CaraPenilaian || '')) !== -1 ? String(r.CaraPenilaian) : ''
+      caraPenilaian: CARA_NILAI_.indexOf(String(r.CaraPenilaian || '')) !== -1 ? String(r.CaraPenilaian) : '',
+      peranGuru: PERAN_GURU_.indexOf(String(r.PeranGuru || '')) !== -1 ? String(r.PeranGuru) : ''
     };
   });
 }
@@ -115,8 +121,10 @@ function kurikulerBaris_(payload, id, tingkat, kode) {
   const jenis = String(payload.jenis || 'Intrakurikuler').trim();
 
   // Peserta & cara penilaian hanya bermakna untuk Intrakurikuler.
-  let mode = 'Semua', agama = '', cara = '';
+  let mode = 'Semua', agama = '', cara = '', peran = '';
   if (jenis === 'Intrakurikuler') {
+    const pg = String(payload.peranGuru || '').trim();
+    peran = PERAN_GURU_.indexOf(pg) !== -1 ? pg : '';
     const m = String(payload.pesertaMode || 'Semua').trim();
     mode = PESERTA_MODE_.indexOf(m) !== -1 ? m : 'Semua';
     if (mode === 'Agama') {
@@ -147,7 +155,8 @@ function kurikulerBaris_(payload, id, tingkat, kode) {
     JPPerPertemuan: jpPertemuan,
     PesertaMode: mode,
     PesertaAgama: agama,
-    CaraPenilaian: cara
+    CaraPenilaian: cara,
+    PeranGuru: peran
   };
 }
 
@@ -230,7 +239,7 @@ function deleteKurikuler(id) {
     if (row > 1) sh.deleteRow(row);
     // Bersihkan daftar peserta yang menempel pada mapel ini.
     const shPes = getOrCreateSheet_(ss, SHEET_NAMES.PESERTA_MAPEL, PESERTA_MAPEL_HEADERS_);
-    replaceRowsByKey_(shPes, PESERTA_MAPEL_HEADERS_.length, r => String(r[1]) === String(id), []);
+    replaceRowsByKey_(shPes, PESERTA_MAPEL_HEADERS_.length, r => String(r[1]) === String(id), [], PESERTA_MAPEL_TEKS_);
     return { items: getKurikulerItemsMapped_(ss), pesertaList: getPesertaMapelList_(ss) };
   });
 }
@@ -283,19 +292,6 @@ function getPesertaMapelList_(ss) {
     kelasId: String(r.KelasID || ''),
     muridId: String(r.MuridID || '')
   })).filter(x => x.kurikulerId && x.kelasId && x.muridId);
-}
-
-/** Rombel yang tertaut ke satu item kurikuler (aturan fase/tingkat sama dengan RombelTerkait). */
-function kurikulerRombelTertaut_(item, rombelList) {
-  const f = String(item.fase || '').trim().toLowerCase();
-  const tk = String(item.tingkat || '').trim().toLowerCase();
-  return rombelList.filter(rm => {
-    const rf = String(rm.fase || '').trim().toLowerCase();
-    const rt = String(rm.tingkat || '').trim().toLowerCase();
-    if (f && tk) return rf === f && rt === tk;
-    if (tk) return rt === tk;
-    return rf === f;
-  });
 }
 
 /**
@@ -363,7 +359,7 @@ function savePesertaMapel(kurikulerId, daftar) {
         baru.push(['PSM-' + stamp + '-' + n, kid, kelasId, id, now]);
       });
     });
-    replaceRowsByKey_(sh, PESERTA_MAPEL_HEADERS_.length, r => String(r[1]) === kid && kelasDikirim[String(r[2])], baru);
+    replaceRowsByKey_(sh, PESERTA_MAPEL_HEADERS_.length, r => String(r[1]) === kid && kelasDikirim[String(r[2])], baru, PESERTA_MAPEL_TEKS_);
     return { pesertaList: getPesertaMapelList_(ss) };
   });
 }

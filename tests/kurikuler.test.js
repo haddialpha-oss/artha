@@ -17,12 +17,16 @@ const SHEET_NAMES = { KURIKULER: 'Kurikuler', MASTER_MAPEL: 'MasterMapel', ELEME
 const LockService = { getUserLock: () => ({ waitLock() {}, releaseLock() {} }) };
 function ensureSheetsInitialized_() {} function getSpreadsheet_() { return {}; }
 function getOrCreateSheet_() { return SH; }
-function getRombelList() { return []; }
+function getRombelList() { return ROMBEL; }
+function getSettingsMap_() { return { TahunAjaranAktif: '2026/2027' }; }
 function getMasterMapelList_() { return []; }
 function readSheetObjects_() { return sheet.rows.map(r => { const o = {}; sheet.h.forEach((k, i) => o[k] = r[i]); return o; }); }
 `;
-const api = new Function('SH', 'sheet', ctx + src +
-  ';return { saveKurikuler, getKurikulerItemsMapped_, getDaftarMapelPerencanaan, kurikulerKodeTingkat_ };')(SH, sheet);
+const ROMBEL = [{ id: 'R7A', namaKelas: '7A', fase: 'Fase D', tingkat: 'VII', tahunAjaran: '2026/2027' }, { id: 'R7B', namaKelas: '7B', fase: 'Fase D', tingkat: 'VII', tahunAjaran: '2025/2026' }, { id: 'R8A', namaKelas: '8A', fase: 'Fase D', tingkat: 'VIII', tahunAjaran: '2026/2027' }, { id: 'R4A', namaKelas: 'IV-A', fase: 'Fase B', tingkat: 'IV', tahunAjaran: '2026/2027' }];
+const api = new Function('SH', 'sheet', 'ROMBEL', ctx + src +
+  ';return { saveKurikuler, getKurikulerItemsMapped_, getDaftarMapelPerencanaan, kurikulerKodeTingkat_, KURIKULER_HEADERS_ };')(SH, sheet, ROMBEL);
+// header diambil dari modul agar uji tidak ketinggalan saat kolom bertambah
+H.length = 0; api.KURIKULER_HEADERS_.forEach(x => H.push(x));
 
 let ok = 0, gagal = 0;
 const t = (n, c) => { c ? ok++ : (gagal++, console.log('GAGAL:', n)); };
@@ -102,6 +106,24 @@ reset();
 const d = api.getDaftarMapelPerencanaan();
 t('fase C lebih dulu daripada fase D', d.map(x => x.fase).join() === 'Fase C,Fase C,Fase D,Fase D');
 t('urutan input dipertahankan (BUKAN abjad: Bahasa Indonesia sebelum Agama)', d.map(x => x.mapel).join() === 'Bahasa Indonesia,Agama,Matematika,IPA');
+
+/* ---------- status penugasan per mapel + info untuk tanda tangan dokumen ---------- */
+reset();
+api.saveKurikuler({ ...dasar, namaKurikuler: 'PAI', fase: 'Fase D', kode: '', id: '', tingkatList: ['VII', 'VIII'], peranGuru: 'Wali Kelas' });
+let itemsP = api.getKurikulerItemsMapped_({});
+t('peran guru tersimpan di tiap baris (banyak tingkat) dan terbaca', itemsP.length === 2 && itemsP.every(x => x.peranGuru === 'Wali Kelas'));
+api.saveKurikuler({ ...dasar, namaKurikuler: 'Matematika', fase: 'Fase D', kode: '', id: '', tingkatList: ['VII'], peranGuru: 'Kepala Sekolah' });
+t('peran tak dikenal dikosongkan (ikut Penugasan Bawaan di Profil), baik saat dibaca MAUPUN di isi sel mentah', api.getKurikulerItemsMapped_({}).find(x => x.namaKurikuler === 'Matematika').peranGuru === '' && sheet.rows.find(r => r[kol('NamaKurikuler')] === 'Matematika')[kol('PeranGuru')] === '');
+t('peran valid tersimpan apa adanya di isi sel mentah (Wali Kelas)', sheet.rows.filter(r => r[kol('NamaKurikuler')] === 'PAI').every(r => r[kol('PeranGuru')] === 'Wali Kelas'));
+api.saveKurikuler({ jenis: 'Kokurikuler', fase: 'Fase D', namaKurikuler: 'Tema', peranGuru: 'Guru Kelas' });
+t('Kokurikuler: peran guru dipaksa kosong (hanya bermakna untuk Intrakurikuler)', api.getKurikulerItemsMapped_({}).find(x => x.namaKurikuler === 'Tema').peranGuru === '');
+sheet.rows.push(['K-lama', 'Intrakurikuler', 'Fase B', 'IV', 'IPAS', 'IPAS-IV', '', 0, 0, 0, '', '', '', '', 0, 0, 0, '']);   // baris lama tanpa kolom baru
+t('baris lama (kolom PeranGuru belum ada) tetap terbaca, peran kosong', api.getKurikulerItemsMapped_({}).find(x => x.id === 'K-lama').peranGuru === '');
+const dm = api.getDaftarMapelPerencanaan();
+const pai = dm.find(x => x.mapel === 'PAI'), mat = dm.find(x => x.mapel === 'Matematika'), ipas = dm.find(x => x.mapel === 'IPAS');
+t('daftar mapel membawa peran per tingkat (PAI: VII dan VIII = Wali Kelas)', pai.peran.VII === 'Wali Kelas' && pai.peran.VIII === 'Wali Kelas');
+t('peran kosong tetap kosong di daftar (frontend memakai Penugasan Bawaan)', mat.peran.VII === '' && ipas.peran.IV === '');
+t('daftar mapel membawa nama rombel per tingkat, hanya tahun ajaran aktif (VII: 7A saja, 7B tahun lalu tidak ikut)', pai.kelas.VII.join() === '7A' && pai.kelas.VIII.join() === '8A' && ipas.kelas.IV.join() === 'IV-A');
 
 console.log(gagal === 0 ? `SEMUA LULUS (${ok} pemeriksaan)` : `${gagal} GAGAL, ${ok} lulus`);
 process.exit(gagal ? 1 : 0);

@@ -1,0 +1,54 @@
+<script>
+    /* ================= TANDA TANGAN DOKUMEN PERENCANAAN (ATP, Prota, Promes) ================= */
+    /* Satu pembuat blok tanda tangan agar semua dokumen perencanaan memakai aturan yang sama. */
+    const ATP_BULAN_ = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    const NAMA_PERAN_ = { 'Guru Mapel': 'Guru Mata Pelajaran', 'Guru Kelas': 'Guru Kelas', 'Wali Kelas': 'Wali Kelas' };
+
+    function atpTanggal_(ymd) {
+      const m = String(ymd || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+      return m ? Number(m[3]) + ' ' + ATP_BULAN_[Number(m[2]) - 1] + ' ' + m[1] : '';
+    }
+
+    /**
+     * Status penugasan guru pada satu mapel untuk daftar tingkat yang tercakup dokumen.
+     * m.peran = { tingkat: status } dari Data Kurikuler (kosong = ikut Penugasan Bawaan di Profil);
+     * m.kelas = { tingkat: [nama rombel] }. Bila tingkat yang tercakup berstatus berbeda -> Guru Mata Pelajaran (netral).
+     */
+    function ttdInfo_(m, tingkatList, settings) {
+      const peranMap = (m && m.peran) || {};
+      const kelasMap = (m && m.kelas) || {};
+      let tks = (tingkatList || []).filter(Boolean);
+      if (tks.length === 0) tks = Object.keys(peranMap);
+      const roles = tks.map(tk => peranMap[tk] || peranBawaan_(settings));
+      let peran = roles.length ? roles[0] : peranBawaan_(settings);
+      if (roles.some(r => r !== peran)) peran = 'Guru Mapel';
+      const kelas = [];
+      if (peran !== 'Guru Mapel') {
+        tks.forEach(tk => (kelasMap[tk] || []).forEach(n => { if (kelas.indexOf(n) === -1) kelas.push(n); }));
+      }
+      return { peran: peran, nama: NAMA_PERAN_[peran], kelas: kelas.join(', ') };
+    }
+
+    /**
+     * Blok tanda tangan: kiri Kepala Sekolah, kanan guru.
+     *  Guru Mata Pelajaran: "Guru Mata Pelajaran" + nama mapel
+     *  Guru Kelas / Wali Kelas: satu baris "Guru Kelas IV-A" / "Wali Kelas IV-A"
+     */
+    function ttdBlokHtml_(m, tingkatList) {
+      const s = (state.dashboard && state.dashboard.settings) || {};
+      const info = ttdInfo_(m, tingkatList, s);
+      const g = v => v ? esc(v) : '______________________';
+      const tgl = atpTanggal_(s.TanggalTTD);
+      const tempatTgl = (s.TempatTTD || '_______________') + ', ' + (tgl || '___________ 20____');
+      const jabatan = info.peran === 'Guru Mapel'
+        ? 'Guru Mata Pelajaran<br>' + esc(m.mapel)
+        : esc((info.nama + ' ' + info.kelas).trim());
+      return `<div class="atp-ttd">
+        <div class="atp-ttd-box"><div>Mengetahui,<br>Kepala Sekolah</div><div class="sp"></div>
+          <div class="nm">${g(s.NamaKepsek)}</div><div>NIP. ${g(s.NIPKepsek)}</div></div>
+        <div class="atp-ttd-box"><div>${esc(tempatTgl)}</div><div>${jabatan}</div>
+          <div class="sp">${s.TtdGuruUrl ? `<img src="${esc(s.TtdGuruUrl)}" alt="Tanda tangan guru">` : ''}</div>
+          <div class="nm">${g(s.NamaGuru)}</div><div>NIP. ${g(s.NIP)}</div></div>
+      </div>`;
+    }
+</script>

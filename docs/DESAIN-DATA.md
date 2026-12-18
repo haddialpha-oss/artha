@@ -118,6 +118,22 @@ Bahan: dokumen ATP (`getATPDokumen`). Satu dokumen per tingkat (kelas) karena mi
   "perubahan belum disimpan" yang sama dengan halaman perencanaan lain.
 - Kode TP di halaman Analisis: nomor elemen (Data Elemen & CP) + "." + nomor TP berisi pada elemen itu; baris TP kosong tidak dinomori.
 
+## 6g. Konversi otomatis Google Sheets dan status penugasan (3.4b)
+**Aturan wajib untuk sheet baru.** `setValues` memperlakukan teks seperti diketik di sel: "000123" menjadi bilangan 123 (nol di depan hilang),
+"1E5" menjadi 100000, "1/2" menjadi tanggal, "=..." menjadi rumus. Karena itu kolom TEKS wajib diformat teks (`setNumberFormat('@')`)
+SEBELUM diisi. Di ARTHA ini dilakukan di `replaceRowsByKey_(..., teksKolom)`; kolom angka (NoElemen, NoUrutTP, JumlahMinggu) sengaja tidak.
+Kolom `Minggu` pada ProgramSemester juga memakai awalan huruf ("w" + 30 angka 0/1) sebagai sabuk pengaman kedua.
+Isi `Minggu` yang tidak sah (mis. 1.11e+24 dari versi 0.7.0) dianggap kosong dan dilaporkan (`centangRusak`); posisi minggunya tidak bisa dipulihkan.
+Sheet bawaan ANGULA (Kurikuler, Rombel, dst.) belum diaudit untuk hal ini.
+
+**Status penugasan per mapel** (kolom `PeranGuru` pada Kurikuler: Guru Mapel | Guru Kelas | Wali Kelas; kosong = Penugasan Bawaan di Profil).
+Dipakai kolom tanda tangan ATP, Prota, Promes:
+- Guru Mata Pelajaran: "Guru Mata Pelajaran" + nama mapel.
+- Guru Kelas / Wali Kelas: satu baris "Guru Kelas XII.C" / "Wali Kelas XII.C" (rombel tingkat itu pada tahun ajaran aktif; tanpa rombel: hanya statusnya).
+- Dokumen yang mencakup beberapa tingkat (ATP) dengan status berbeda antar tingkat: netral = Guru Mata Pelajaran.
+- Prota dan Promes per tingkat memakai status tingkat itu.
+- Status per rombel (Data Rombel) tetap untuk dokumen kelas (rapor dll.). Penugasan Bawaan di Profil kini punya pilihan Guru Mata Pelajaran.
+
 ## 7. Urutan kerja
 - 3.1 Fondasi data: Settings, MasterMapel, kolom baru Kurikuler, helper fase, kerangka menu.
 - 3.2 Elemen dan CP, Analisis CP-TP-ATP

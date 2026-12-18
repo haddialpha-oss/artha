@@ -104,6 +104,7 @@
         <label class="cp-label" for="pmSemester">Semester</label>
         <select id="pmSemester" class="form-input" onchange="pmGantiKontrol_()"><option value="GANJIL" ${pmState.semester === 'GANJIL' ? 'selected' : ''}>GANJIL</option><option value="GENAP" ${pmState.semester === 'GENAP' ? 'selected' : ''}>GENAP</option></select></div>`;
       const info = [];
+      if (d.centangRusak) info.push(d.centangRusak + ' baris centang yang tersimpan sebelum perbaikan penyimpanan tidak dapat dibaca (posisi minggunya hilang) dan dikosongkan. Centang ulang lalu klik <b>Simpan Data</b>.');
       if (d.belumSemester) info.push(d.belumSemester + ' butir ATP kelas ' + esc(pmState.tingkat) + ' belum diberi semester di <a href="#" onclick="selectMenu(\'prota\');return false;">Program Tahunan</a>, jadi belum tampil di sini.');
       if (pmState.rows.length === 0) {
         box.innerHTML = kontrol + info.map(x => `<div class="card no-print" style="margin-bottom:12px; border-color:var(--peach-text); color:var(--peach-text); font-size:13px;">${x}</div>`).join('') +
@@ -141,7 +142,7 @@
               ['Tahun Ajaran', esc(s.TahunAjaranAktif || '20____/20____')], ['Semester', pmState.semester]])}
           </div>
           <div class="atp-scroll"><table class="atp-tbl pm-tbl">${kolom}<thead><tr>${head1}</tr><tr>${head2}</tr></thead><tbody>${baris}</tbody></table></div>
-          ${pgTtdHtml_(m)}
+          ${ttdBlokHtml_(m, [pmState.tingkat])}
           ${pgCapHtml_()}
         </div>`;
       pmTombol_(true);

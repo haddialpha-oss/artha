@@ -35,6 +35,7 @@ pasang(`
   function renderMenu() {} function angulaConfirm() { return Promise.resolve(true); }
 `);
 pasang(tingkatSrc);
+pasang(strip('peran-rombel.html'));
 pasang(strip('peserta-mapel.html'));
 pasang(strip('kurikuler.html'));
 
@@ -152,6 +153,26 @@ const sleep = () => new Promise(r => setTimeout(r, 20));
   t('edit: nilai tersimpan ditampilkan apa adanya (Agama Hindu, Nilai akhir)', $('#krkPesertaMode').value === 'Agama' && $('#krkPesertaAgama').value === 'Hindu' && $('#krkCaraNilai').value === 'NilaiAkhir');
   set('krkNama', 'Matematika');
   t('edit: ganti nama TIDAK menebak ulang peserta', $('#krkPesertaMode').value === 'Agama');
+
+  // ===== STATUS PENUGASAN PER MAPEL =====
+  const profilPenugasan = v => w.eval(`state.dashboard.settings.Penugasan = ${JSON.stringify(v)}`);
+  w.eval("state.kurikulerItems = []; openModalKurikuler('')");
+  t('status penugasan: kolom tersedia dengan tiga pilihan (Guru Mata Pelajaran, Guru Kelas, Wali Kelas)', $$('#krkPeran option').map(o => o.value + '=' + o.textContent).join() === 'Guru Mapel=Guru Mata Pelajaran,Guru Kelas=Guru Kelas,Wali Kelas=Wali Kelas');
+  t('status penugasan: nilai awal mapel baru = Penugasan Bawaan Profil (kosong -> Guru Kelas)', $('#krkPeran').value === 'Guru Kelas');
+  profilPenugasan('Wali Kelas'); w.eval("openModalKurikuler('')");
+  t('status penugasan: Profil Wali Kelas -> nilai awal Wali Kelas', $('#krkPeran').value === 'Wali Kelas');
+  profilPenugasan('Guru Mapel'); w.eval("openModalKurikuler('')");
+  t('status penugasan: Profil Guru Mata Pelajaran -> nilai awal Guru Mata Pelajaran', $('#krkPeran').value === 'Guru Mapel');
+  set('krkFase', 'Fase D', 'change'); set('krkNama', 'Matematika'); set('krkPeran', 'Wali Kelas', 'change');
+  dipanggil.length = 0; balasan = { items: [], masterMapel: [], dibuat: 1, dilewati: [], pesertaList: [] };
+  $('#formKurikuler').dispatchEvent(new w.Event('submit', { cancelable: true })); await sleep();
+  t('status penugasan: pilihan dikirim pada payload simpan (Wali Kelas)', ((dipanggil.find(c => c[0] === 'saveKurikuler') || [])[1] || {}).peranGuru === 'Wali Kelas');
+  profilPenugasan('Guru Kelas');
+  w.eval(`state.kurikulerItems = [{ id: 'KP', jenis: 'Intrakurikuler', fase: 'Fase D', tingkat: 'VII', namaKurikuler: 'IPA', kode: '', peranGuru: 'Guru Mapel', caraPenilaian: 'TP' }, { id: 'KL', jenis: 'Intrakurikuler', fase: 'Fase D', tingkat: 'VII', namaKurikuler: 'Lama', kode: '', peranGuru: '', caraPenilaian: 'TP' }]; openModalKurikuler('KP')`);
+  t('status penugasan: edit mapel yang sudah punya status menampilkan statusnya (Guru Mapel) walau Profil Guru Kelas', $('#krkPeran').value === 'Guru Mapel');
+  w.eval("openModalKurikuler('KL')");
+  t('status penugasan: edit data lama (status kosong) menampilkan nilai dari Penugasan Bawaan (Guru Kelas)', $('#krkPeran').value === 'Guru Kelas');
+  w.eval("state.kurikulerItems = []");
 
   // ===== DAFTAR: chip tingkat & kolom peserta =====
   const mk = (id, fase, tingkat, nama, extra = {}) => ({ id, jenis: 'Intrakurikuler', fase, tingkat, namaKurikuler: nama, kode: '', guruMapel: '', alokasiIntra: 0, alokasiKoku: 0, totalJP: 0, kktp: '', rombelTerkait: '', pesertaMode: 'Semua', pesertaAgama: '', caraPenilaian: '', ...extra });

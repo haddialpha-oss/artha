@@ -3,12 +3,6 @@
     /* Memakai cpState dan pemilih mapel dari elemen-cp.html. Datanya dari Analisis CP-TP-ATP. */
     const atpState = { mode: 'tabel', doc: null };
     const ATP_WARNA_ = ['#5B52B0', '#0f766e', '#c2410c', '#be185d', '#1d4ed8', '#4d7c0f', '#a16207', '#7c3aed', '#b91c1c', '#0e7490'];
-    const ATP_BULAN_ = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-
-    function atpTanggal_(ymd) {
-      const m = String(ymd || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
-      return m ? Number(m[3]) + ' ' + ATP_BULAN_[Number(m[2]) - 1] + ' ' + m[1] : '';
-    }
 
     function renderATPTabel() { atpMulai_('tabel'); }
     function renderATPGrafis() { atpMulai_('grafis'); }
@@ -79,8 +73,6 @@
       const judul = atpState.mode === 'tabel'
         ? 'ANALISIS CAPAIAN PEMBELAJARAN (CP) DAN PENJABARANNYA<br>KE DALAM TUJUAN PEMBELAJARAN (TP) DAN ALUR TUJUAN PEMBELAJARAN (ATP)'
         : 'INFO GRAFIS ALUR TUJUAN PEMBELAJARAN (ATP)';
-      const tgl = atpTanggal_(s.TanggalTTD);
-      const ttd = (s.TempatTTD || '_______________') + ', ' + (tgl || '___________ 20____');
       const sekarang = new Date();
       const cap = sekarang.getDate() + '/' + (sekarang.getMonth() + 1) + '/' + sekarang.getFullYear() + ' ' + sekarang.getHours() + ':' + String(sekarang.getMinutes()).padStart(2, '0');
       return `
@@ -103,12 +95,7 @@
             </div>
           </div>
           ${atpState.mode === 'tabel' ? atpTabelHtml_(doc) : atpGrafisHtml_(doc)}
-          <div class="atp-ttd">
-            <div class="atp-ttd-box"><div>Mengetahui,<br>Kepala Sekolah</div><div class="sp"></div>
-              <div class="nm">${garis(s.NamaKepsek)}</div><div>NIP. ${garis(s.NIPKepsek)}</div></div>
-            <div class="atp-ttd-box"><div>${esc(ttd)}</div><div>Guru Mata Pelajaran<br>${esc(doc.mapel)} - ${esc(doc.fase.toUpperCase())}</div><div class="sp">${s.TtdGuruUrl ? `<img src="${esc(s.TtdGuruUrl)}" alt="Tanda tangan guru">` : ''}</div>
-              <div class="nm">${garis(s.NamaGuru)}</div><div>NIP. ${garis(s.NIP)}</div></div>
-          </div>
+          ${ttdBlokHtml_(m, doc.tingkatList)}
           <div class="atp-foot">Dokumen ini dibuat otomatis oleh ARTHA pada ${esc(cap)}</div>
         </div>`;
     }
