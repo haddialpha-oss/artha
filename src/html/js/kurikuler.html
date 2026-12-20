@@ -995,7 +995,7 @@
       const btn = document.querySelector('.btn.btn-primary.btn-sm');
       if (btn) {
         btn.disabled = true;
-        btn.textContent = '${svg('download', 15)} Mengambil...';
+        btn.textContent = svg('download', 15) + ' Mengambil...';
       }
 
       const first = selected[0];
@@ -1004,7 +1004,7 @@
         .withSuccessHandler(res => {
           if (btn) {
             btn.disabled = false;
-            btn.textContent = '${svg('download', 15)} Ambil TP dari Analisis';
+            btn.textContent = svg('download', 15) + ' Ambil TP dari Analisis';
           }
           const tpList = (res && res.items) || [];
           if (!tpList || tpList.length === 0) {
@@ -1030,7 +1030,7 @@
         .withFailureHandler(err => {
           if (btn) {
             btn.disabled = false;
-            btn.textContent = '${svg('download', 15)} Ambil TP dari Analisis';
+            btn.textContent = svg('download', 15) + ' Ambil TP dari Analisis';
           }
           toast('Gagal mengambil TP: ' + (err.message || 'Server error'), 'danger');
         })
