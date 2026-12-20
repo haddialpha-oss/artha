@@ -844,7 +844,9 @@
           <div style="font-size:13px;color:var(--text-muted);">
             Isi Tujuan Pembelajaran (TP) tiap mata pelajaran untuk <strong>${esc(rm.namaKelas)}</strong> (${esc(state.kkSemester)}). Baris kosong tidak akan disimpan.
           </div>
-          <button id="btnSaveKKIntra" class="btn btn-primary" onclick="saveKKIntra()"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg> Simpan Semua TP Intrakurikuler</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" id="btnAmbilTPKK" class="btn btn-primary" onclick="krkAmbilTPKK()"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></svg> Ambil TP dari Analisis</button>
+            <button id="btnSaveKKIntra" class="btn btn-primary" onclick="saveKKIntra()"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg> Simpan Semua TP Intrakurikuler</button>
         </div>
         ${cardsHtml}
         <div style="display:flex;justify-content:flex-end;margin-top:8px;">
@@ -862,6 +864,47 @@
       if (!el) return;
       el.style.height = 'auto';
       el.style.height = el.scrollHeight + 'px';
+    }
+
+    function krkAmbilTPKK() {
+      const rm = getKKCurrentRombel();
+      if (!rm) { showToast('Pilih rombel terlebih dahulu.'); return; }
+      const mapels = getKKMapelIntraForRombel(rm);
+      if (!mapels || mapels.length === 0) { showToast('Tidak ada mapel Intrakurikuler untuk rombel ini.'); return; }
+      if (!confirm('Ambil TP dari Analisis CP-TP-ATP untuk semua mapel di ' + esc(rm.namaKelas) + '?')) return;
+      const btn = document.getElementById('btnAmbilTPKK');
+      if (btn) { btn.disabled = true; btn.textContent = 'Mengambil...'; }
+      let done = 0, total = mapels.length, ok = 0;
+      mapels.forEach(m => {
+        google.script.run
+          .withSuccessHandler(doc => {
+            done++;
+            const tpList = (doc && doc.tpList) || [];
+            if (tpList && tpList.length > 0) {
+              ok++;
+              const rows = state.kkDraftTP[m.id] || [{ id: '', kodeTP: 'TP-1', deskripsiTP: '' }, { id: '', kodeTP: 'TP-2', deskripsiTP: '' }];
+              tpList.slice(0, rows.length).forEach((t, i) => {
+                rows[i].kodeTP = String(t.kode || '').trim() || ('TP-' + (i + 1));
+                rows[i].deskripsiTP = String(t.tp || '').trim();
+              });
+              state.kkDraftTP[m.id] = rows;
+            }
+            if (done === total) {
+              if (btn) { btn.disabled = false; btn.textContent = 'Ambil TP dari Analisis'; }
+              document.getElementById('main').innerHTML = renderKelengkapanKurikuler();
+              requestAnimationFrame(autoResizeAllTP);
+              showToast('Berhasil ambil TP dari Analisis untuk ' + ok + ' mapel.');
+            }
+          })
+          .withFailureHandler(err => {
+            done++;
+            if (done === total) {
+              if (btn) { btn.disabled = false; btn.textContent = 'Ambil TP dari Analisis'; }
+              showToast('Gagal: ' + (err.message || 'Server error'));
+            }
+          })
+          .getATPDokumen(m.namaKurikuler, m.fase);
+      });
     }
 
     function autoResizeAllTP() {
