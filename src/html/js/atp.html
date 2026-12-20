@@ -18,7 +18,6 @@
             <div class="page-subtitle">${tabel ? 'Dokumen final analisis CP, TP, dan ATP dalam bentuk tabel, siap dicetak.' : 'Alur tujuan pembelajaran dalam bentuk garis waktu berwarna per elemen, siap dicetak.'}</div>
           </div>
           <div class="header-actions">
-            <button type="button" class="btn btn-primary" id="atpBtnAmbilTP" onclick="atpAmbilTPDariAnalisis()">${svg('download', 15)} Ambil TP dari Analisis</button>
             <button type="button" class="btn btn-white" id="atpBtnCetak" style="display:none;" onclick="window.print()">${svg('printer', 15)} Cetak / PDF</button>
           </div>
         </div>
@@ -161,40 +160,4 @@
       const st = document.getElementById('atpPageStyle');
       if (st) st.remove();
     });
-
-    function atpAmbilTPDariAnalisis() {
-      const m = cpMapelAktif_();
-      if (!m) {
-        toast('Pilih mata pelajaran terlebih dahulu.');
-        return;
-      }
-
-      if (!confirm('Ambil TP terbaru dari Analisis CP-TP-ATP untuk ' + esc(m.mapel) + ' (' + esc(m.fase) + ')?')) {
-        return;
-      }
-
-      const btn = document.getElementById('atpBtnAmbilTP');
-      const isi = document.getElementById('cpKerja');
-      btn.disabled = true;
-      btn.textContent = '${svg('download', 15)} Mengambil...';
-      isi.innerHTML = '<div class="loading no-print">Mengambil TP dari Analisis...</div>';
-
-      google.script.run
-        .withSuccessHandler(doc => {
-          atpState.doc = doc;
-          isi.innerHTML = atpDokumenHtml_(doc);
-          btn.disabled = false;
-          btn.textContent = '${svg('download', 15)} Ambil TP dari Analisis';
-          const cetak = document.getElementById('atpBtnCetak');
-          if (cetak && doc && doc.totalTP > 0) cetak.style.display = '';
-          toast('Berhasil ambil ' + doc.totalTP + ' TP dari Analisis.');
-        })
-        .withFailureHandler(err => {
-          btn.disabled = false;
-          btn.textContent = '${svg('download', 15)} Ambil TP dari Analisis';
-          isi.innerHTML = `<div class="card no-print" style="color:var(--danger);">Gagal: ${esc(err.message)}</div>`;
-          toast('Gagal mengambil TP: ' + esc(err.message), 'danger');
-        })
-        .getATPDokumen(m.mapel, m.fase);
-    }
 </script>
