@@ -280,7 +280,7 @@
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
               <input id="inputSearchKrk" type="text" value="${esc(state.krkSearch)}" oninput="onSearchKrk(this.value)" placeholder="Cari ${tab.toLowerCase()}...">
             </div>
-            <button type="button" class="btn btn-primary btn-sm" onclick="krkAmbilTPDariAnalisis()">${svg('download', 15)} Ambil TP dari Analisis</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="krkAmbilTPDariAnalisis()" title="Ambil TP terbaru dari Analisis CP-TP-ATP">Ambil TP dari Analisis</button>
             <button type="button" class="btn btn-green btn-sm" onclick="openModalKurikuler()">${addLabel}</button>
           </div>
         </div>
@@ -301,6 +301,137 @@
           ${tableHtml}
         </div>
       `;
+
+      renderKelengkapanToolbar();
+    }
+
+    function renderKelengkapanToolbar() {
+      const toolbar = document.querySelector('.toolbar');
+      if (!toolbar) return;
+
+      const oldBtn = toolbar.querySelector('button.btn.btn-primary.btn-sm');
+      if (oldBtn) oldBtn.remove();
+
+      const btnAmbil = document.createElement('button');
+      btnAmbil.className = 'btn btn-primary btn-sm';
+      btnAmbil.innerHTML = 'Ambil TP dari Analisis';
+      btnAmbil.onclick = function() { krkAmbilTPDariAnalisis(); };
+      btnAmbil.title = 'Ambil TP terbaru dari Analisis CP-TP-ATP';
+
+      const addBtn = toolbar.querySelector('button.btn.btn-green.btn-sm');
+      if (addBtn) {
+        toolbar.insertBefore(btnAmbil, addBtn);
+      } else {
+        toolbar.appendChild(btnAmbil);
+      }
+    }
+
+    function krkAmbilTPDariAnalisis() {
+      const selected = [];
+      const rows = document.querySelectorAll('table tbody tr');
+      let targetMapel = '';
+      let targetFase = '';
+
+      rows.forEach(tr => {
+        const tds = tr.getElementsByTagName('td');
+        if (tds.length < 13) return;
+        const nama = (tds[3].textContent || '').trim();
+        const fase = (tds[1].textContent || '').trim();
+        const tingkat = (tds[2].textContent || '').trim();
+        const checked = tr.querySelector('input[type="checkbox"]:checked');
+        if (nama && fase && checked) {
+          selected.push({ nama, fase, tingkat });
+          targetMapel = nama;
+          targetFase = fase;
+        }
+      });
+
+      if (selected.length === 0) {
+        toast('Pilih satu atau lebih mata pelajaran (centang kotak di kiri).');
+        return;
+      }
+
+      if (!confirm('Ambil TP terbaru dari Analisis CP-TP-ATP untuk ' + targetMapel + ' (' + targetFase + ')?')) {
+        return;
+      }
+
+      const btn = document.querySelector('.btn.btn-primary.btn-sm');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Mengambil...';
+      }
+
+      google.script.run
+        .withSuccessHandler(doc => {
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = 'Ambil TP dari Analisis';
+          }
+
+          const tpList = (doc && doc.tpList) || [];
+          if (tpList.length === 0) {
+            toast('Tidak ada TP di Analisis untuk ' + targetMapel, 'warning');
+            return;
+          }
+
+          toast('Berhasil mengambil ' + tpList.length + ' TP dari Analisis.');
+
+          const modal = document.getElementById('modalKurikuler');
+          if (modal) {
+            const editBtns = document.querySelectorAll('button[onclick*="openModalKurikuler"]');
+            if (editBtns.length > 0) {
+              editBtns[0].click();
+              setTimeout(() => krkIsiTPDiModal(tpList, targetMapel), 500);
+            } else {
+              const tpInputs = document.querySelectorAll('input[placeholder*="Tujuan Pembelajaran"], textarea[placeholder*="Tujuan Pembelajaran"]');
+              tpList.forEach((t, idx) => {
+                if (tpInputs[idx]) {
+                  tpInputs[idx].value = (t.tp || '').trim();
+                  tpInputs[idx].dispatchEvent(new Event('input'));
+                }
+              });
+            }
+          }
+        })
+        .withFailureHandler(err => {
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = 'Ambil TP dari Analisis';
+          }
+          toast('Gagal: ' + (err.message || 'Server error'), 'danger');
+        })
+        .getATPDokumen(targetMapel, targetFase);
+    }
+
+    function krkIsiTPDiModal(tpList, mapelNama) {
+      const modal = document.getElementById('modalKurikuler');
+      if (!modal.classList.contains('show')) return;
+
+      setTimeout(() => {
+        const tpField = document.getElementById('krkTpList');
+        if (!tpField) {
+          console.log('Form TP tidak ditemukan');
+          return;
+        }
+
+        const formatted = tpList
+          .filter(t => (t.tp || '').trim())
+          .sort((a, b) => (a.noUrutTP || 0) - (b.noUrutTP || 0))
+          .map(t => `${t.noUrutTP ? t.noUrutTP + '. ' : ''}${(t.kode || '').trim()} - ${(t.tp || '').trim()}`)
+          .join('\n');
+
+        if (!tpField.value.trim()) {
+          tpField.value = formatted;
+          tpField.dispatchEvent(new Event('input'));
+          console.log('Kolom TP diisi otomatis');
+        } else {
+          if (confirm('Ganti TP yang sudah ada dengan TP dari Analisis?')) {
+            tpField.value = formatted;
+            tpField.dispatchEvent(new Event('input'));
+            console.log('Kolom TP diganti');
+          }
+        }
+      }, 300);
     }
 
     /** Sel kolom Peserta: ringkasan peserta + tanda "Nilai akhir saja" + tombol Atur bila mode Tertentu. */
@@ -960,121 +1091,6 @@
         <strong>Error:</strong> ${esc(msg)}
       </div>`;
       toast(msg, type);
-    }
-
-    function krkAmbilTPDariAnalisis() {
-      const tab = state.krkActiveTab;
-      if (tab !== 'Intrakurikuler') {
-        toast('Fitur ini hanya tersedia untuk Intrakurikuler.');
-        return;
-      }
-
-      const selected = [];
-      const rows = document.querySelectorAll('table tbody tr');
-      rows.forEach(tr => {
-        const tds = tr.getElementsByTagName('td');
-        if (tds.length < 13) return;
-        const nama = (tds[3].textContent || '').trim();
-        const fase = (tds[1].textContent || '').trim();
-        const tingkat = (tds[2].textContent || '').trim();
-        const checked = tr.querySelector('input[type="checkbox"]:checked');
-        if (nama && fase && checked) {
-          selected.push({ nama, fase, tingkat });
-        }
-      });
-
-      if (selected.length === 0) {
-        toast('Pilih satu atau lebih mata pelajaran di tabel (centang kotak di kiri).');
-        return;
-      }
-
-      if (!confirm('Ambil TP terbaru dari Analisis CP-TP-ATP untuk ' + selected.map(s => s.nama).join(', ') + '?')) {
-        return;
-      }
-
-      const btn = document.querySelector('.btn.btn-primary.btn-sm');
-      if (btn) {
-        btn.disabled = true;
-        btn.textContent = svg('download', 15) + ' Mengambil...';
-      }
-
-      const first = selected[0];
-
-      google.script.run
-        .withSuccessHandler(res => {
-          if (btn) {
-            btn.disabled = false;
-            btn.textContent = svg('download', 15) + ' Ambil TP dari Analisis';
-          }
-          const tpList = (res && res.items) || [];
-          if (!tpList || tpList.length === 0) {
-            toast('Tidak ada TP di Analisis untuk ' + first.nama, 'warning');
-            return;
-          }
-
-          toast('Berhasil ambil ' + tpList.length + ' TP dari Analisis.');
-
-          const item = (state.kurikulerItems || []).find(it =>
-            it.namaKurikuler === first.nama &&
-            it.fase === first.fase &&
-            it.tingkat === first.tingkat
-          );
-
-          if (item) {
-            openModalKurikuler(item.id);
-            setTimeout(() => krkIsiTPDariAnalisis(tpList, first.nama, first.fase), 500);
-          } else {
-            toast('Mata pelajaran tidak ditemukan di data lokal.', 'warning');
-          }
-        })
-        .withFailureHandler(err => {
-          if (btn) {
-            btn.disabled = false;
-            btn.textContent = svg('download', 15) + ' Ambil TP dari Analisis';
-          }
-          toast('Gagal mengambil TP: ' + (err.message || 'Server error'), 'danger');
-        })
-        .getATPDokumen(first.nama, first.fase);
-    }
-
-    function krkIsiTPDariAnalisis(tpList, mapelNama, mapelFase) {
-      const modal = document.getElementById('modalKurikuler');
-      if (!modal.classList.contains('show')) return;
-
-      setTimeout(() => {
-        const tpField = document.getElementById('krkTpList');
-        if (!tpField) {
-          toast('Form TP tidak ditemukan.', 'warning');
-          return;
-        }
-
-        const formatted = tpList
-          .filter(t => (t.tp || '').trim())
-          .sort((a, b) => (a.noUrutTP || 0) - (b.noUrutTP || 0))
-          .map(t => `${t.noUrutTP ? t.noUrutTP + '. ' : ''}${(t.kode || '').trim()} - ${(t.tp || '').trim()}`)
-          .join('\n');
-
-        const existingTp = tpField.value.trim();
-        if (!existingTp) {
-          tpField.value = formatted;
-          tpField.dispatchEvent(new Event('input'));
-          toast('Kolom TP diisi dengan TP dari Analisis.');
-        } else {
-          if (confirm('Kolom TP sudah terisi. Ganti dengan TP dari Analisis?')) {
-            tpField.value = formatted;
-            tpField.dispatchEvent(new Event('input'));
-            toast('Kolom TP diganti dengan TP dari Analisis.');
-          } else {
-            toast('TP tidak diganti (Anda bisa edit manual).');
-          }
-        }
-
-        const caraEl = document.getElementById('krkCaraNilai');
-        if (caraEl && !caraEl.value.trim()) {
-          caraEl.value = 'TP';
-          caraEl.dispatchEvent(new Event('change'));
-        }
-      }, 200);
     }
 
 </script>
